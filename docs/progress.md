@@ -1,0 +1,88 @@
+# AlphaCouncil handover
+
+## Phase 0–5 milestone verification
+
+- On 4 December 2026, two analytics integration tests failed because their API used a fixed 3 December timestamp while the analytics, market-data and retained impact paths still read the system clock. The analytics service consequently treated the fixture as historical and excluded its undated sector classification.
+- `tests/integration/test_analytics_api.py` now shares one simulated clock across those paths. The five analytics cases passed, including checks on 3 and 4 December 2026 and 1 January 2027 for current classification, historical restrictions and exclusion of future retained evidence. Tests still distinguish complete and partial profiles. Production code was untouched.
+- Both full offline test runs passed 183 tests with 93% backend statement coverage. Locked sync, Python 3.11.9 verification, Ruff lint and formatting, offline readiness and Git whitespace checks passed.
+
+## Phase 5 offline implementation complete
+
+- Implemented explicit Gemini and OpenAI selection, six local research routes, independent Bull and Bear prompts, immutable evidence, post-generation grounding, bounded budget reservations and in-memory retention. The continuing Phase 0–4 limitations below apply to the evidence available for research.
+- The 153-test baseline passed. Both final runs passed 181 tests, including 28 new tests, with 93% backend statement coverage. Locked sync, Python 3.11.9 verification, Ruff lint and formatting, and `git diff --check` passed.
+- Model documents and standard prices were reviewed on 3 December 2026. Gemini and OpenAI account model queries and live inference were **NOT RUN** because both keys were absent. Mocked tests exercised both wire formats. Unsupported claims are withheld, and semantic review remains required for conditional prose. No dependencies were added.
+- A local TCS preview used the public catalog and a temporary import from the audited FY2026 filing. It retained five of seven eligible items, including EPS, net margin and operating cash flow, with a conservative estimate of 3,943 input tokens. The snapshot was partial and restricted to fundamentals. The evidence was not sent to a provider.
+- See the [provider guide](llm_providers.md), [agent design](agent_design.md), [grounding contract](evidence_grounding.md) and [token and cost controls](token_cost_management.md).
+
+### Phase 5 verification commands
+
+```powershell
+uv sync --locked
+uv run python --version
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest -q
+uv run pytest --cov=backend --cov-report=term-missing
+uv run python scripts/check_apis.py
+uv run python scripts/check_llm_models.py
+uv run python scripts/check_llm_models.py --help
+uv run python scripts/run_research.py --help
+git diff --check
+git status
+```
+
+All 33 routes returned HTTP 200 in the mocked Uvicorn socket smoke check on port 8765. The research POST abstained on the incomplete stock fixture without using inference, and the server released the port.
+
+## Phase 4 offline implementation complete
+
+- Added deterministic fundamental, technical and daily risk calculations, a compact manual stock profile, six read-only routes and a validated local JSON import. Profiles resolve catalog identities with or without ranked Phase 3 candidates. All computations use the existing Python dependencies. The analytics directory and private dotenv remain ignored.
+- The 135-test baseline passed. The final suite and coverage run each passed 153 tests, including 18 analytics tests, with 93% backend statement coverage. Locked sync, Python 3.11.9, Ruff lint and format checks, and `git diff --check` passed. No changes were staged.
+- Upstox documents Analytics Token access to Fundamentals and historical candles. Authenticated checks are **NOT RUN** because the token is absent. The adjustment basis of Upstox candles remains unknown. Offline tests verify split handling, data gaps, return alignment and strict risk eligibility. See the [source capability matrix and local import workflow](financial_data_sources.md).
+- The 3 December 2026 manual TCS demonstration verified both exchange listings and calculated FY2026 EPS, annual revenue growth and FCF from issuer filings. The profile remained partial with no authenticated quote, stock history or benchmark series. The demo and the separate synthetic CLI import used temporary stores.
+- See the [analytics guide](analytics_engine.md) and [formulas](financial_formulas.md) for API usage, data quality, point-in-time rules and numerical conventions.
+
+### Local verification commands
+
+```powershell
+uv sync --locked
+uv run python --version
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest -q
+uv run pytest --cov=backend --cov-report=term-missing
+uv run python scripts/check_apis.py
+git diff --check
+git status
+```
+
+The Uvicorn smoke harness used an in-process server with mocked upstream traffic and an ephemeral local store. All 27 routes returned HTTP 200 on port 8765, and the server stopped and released the port afterward.
+
+## Phase 3 offline implementation complete
+
+- The impact mapper uses retained Phase 2 evidence and the Phase 1 public instrument catalog. It adds exact and alias-based entity matching, ISIN consolidation, versioned sector rules, configurable company exposures, and evidence-preserving ranking. The six impact routes, CLIs and configuration are documented in [the impact guide](impact_mapping.md). Phase 3 adds no dependencies.
+- The existing 103-test baseline passed. Both final test runs passed 135 tests, with 95% backend statement coverage. Locked sync, Ruff and `git diff --check` passed. The mocked Uvicorn smoke check returned HTTP 200 for all 21 routes on port 8765. The server was stopped.
+- Public NSE/BSE assets refreshed on 2 December 2026 at 17:49 IST and returned 23,120 catalog listings. The issuer filter yielded 5,542 security groups. Of those, 4,794 passed ISIN and name consistency checks, 1,757 had both venues, and 748 were withheld from automatic resolution for conflicting labels. The seven built-in issuer classifications matched live catalog identities. NSE/BSE identity was checked on Reliance Industries, TCS, SBI, HDFC Bank, Infosys, ICICI Bank, InterGlobe Aviation and ONGC.
+- The official Nifty 500 download is documented. No permitted constituent snapshot was available locally, so live membership, the actual file row count, and index-wide sector coverage remain unverified. The engine reports unknown membership and withholds indirect stock nominations. The default cache directory is ignored by Git.
+- One bounded live run returned 10 news events from 114 candidates using 14 news HTTP attempts. The initial mapper saw 13 mentions, with 10 resolved contextual matches, two ambiguous and one unresolved. It produced zero direct or indirect stock nominations, zero consolidated stocks and zero ranked candidates. The initial output contained eight sector hypotheses across seven sectors. Paid API and LLM calls were both zero.
+- Live verification surfaced ambiguous ordinary-word matches and a rate-status error. The engine now ignores the lowercase word “focus” in ordinary usage and treats calls for a hike during an RBI review as an expectation. Targeted regression tests replay the observed wording. The initial sector and mention totals above are recorded for audit, and the full ephemeral news run was not recollected.
+- A retained example from the live evidence is the crude-oil increase reported in the market coverage. It supports a conditional upstream producer revenue hypothesis under `oil_up_producers`, with realized prices depending on contracts, output, taxes and hedging. No stock return was inferred. The source discovery was a Google News RSS item.
+
+## Phase 2 offline implementation complete
+
+- The key-free engine collects Google News RSS, approved publisher and official RSS/Atom, and GDELT metadata. It applies an inclusive rolling publication window, retains source provenance, and ranks up to five or ten events using deterministic scores. Tavily remains an optional readiness integration. Phase 2 adds no dependencies and preserves the existing `.env`.
+- The 65-test baseline passed. Final verification passed 103 tests with 94% backend statement coverage. Locked sync, Ruff, and `git diff --check` passed. A mocked Uvicorn smoke test returned HTTP 200 for all 15 Phase 0–2 routes on port 8765. The temporary server was stopped.
+- The live 24-hour run on 2 December 2026 was partial. It used 16 HTTP attempts with three retries and returned five of 12 events. Of 114 candidates, 92 had parseable publication claims. Fourteen articles qualified and one duplicate was removed. Paid API and LLM calls were both zero.
+- Google News, Mint, RBI and SEBI responded. RBI clock times lacked offsets and SEBI timestamps lacked clock times in the tested feeds. GDELT returned metadata in a direct preflight and yielded no usable response in the main run and one targeted adapter probe. PIB remains disabled because the English feed redirected to a different locale. See [source evidence and stage counts](news_sources.md).
+- See the [news engine guide](news_engine.md) for request budgets, cache expiry, ranking rules and API contracts.
+
+## Phase 1 offline implementation complete
+
+- Phase 0 baseline passed 31 tests on Python 3.11.9. Phase 1 adds the Upstox adapter, a local atomic NSE/BSE catalog, ISIN-linked search, quotes, historical and intraday candles, exchange status and index availability. The Windows environment adds tzdata for Asia/Kolkata.
+- Current work is on `main` with no staged changes. The existing `.env` and `AGENTS.md` were preserved. Provider credentials and the default instrument cache are ignored by Git.
+- Locked sync, Ruff, and `git diff --check` passed. Both test runs passed 65 tests. The coverage run measured 93% backend statement coverage. Uvicorn on port 8765 returned HTTP 200 for all three foundation and seven market data routes against synthetic provider responses, and HTTP 422 for an invalid quote key. The temporary server was stopped.
+- Live Upstox verification is **NOT RUN** because `UPSTOX_ANALYTICS_TOKEN` is missing. After configuring it locally, run `uv run python scripts/refresh_instruments.py --verify-live`. The command checks the official master, small NSE/BSE equity and index quote samples, daily candles and exchange status.
+- Corporate-action adjustment behavior is unknown. Index availability depends on the official instrument catalog and account access. See [market data contracts, settings and limitations](market_data.md).
+
+## Next approval gate
+
+Phase 6 requires approval. Proposed work covers bounded debate and a neutral Judge with evidence citations and abstention. See the [roadmap](roadmap.md).

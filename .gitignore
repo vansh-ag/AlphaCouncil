@@ -1,33 +1,47 @@
-@'
 # Python
 .venv/
+.uv-cache/
 __pycache__/
-*.pyc
+*.py[cod]
 .pytest_cache/
 .ruff_cache/
 .coverage
+.coverage.*
+coverage.xml
+htmlcov/
 
 # Secrets
 .env
 .env.*
+*.env
+.envrc
+.envrc.*
 !.env.example
 
 # Database
 *.db
 *.sqlite
 *.sqlite3
+*.db-*
+*.sqlite-*
+*.sqlite3-*
 
 # Frontend
 node_modules/
 .next/
 dist/
 build/
+out/
+.turbo/
+*.tsbuildinfo
 
 # IDE
 .vscode/
 .idea/
+*.swp
+*.swo
 
 # Application data
 logs/
+*.log
 data/raw/
-'@ | Set-Content -Encoding utf8 .gitignore

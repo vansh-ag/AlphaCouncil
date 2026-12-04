@@ -1,0 +1,16 @@
+{
+  "NSE": [
+    {"segment":"NSE_EQ","instrument_type":"EQ","exchange":"NSE","instrument_key":"NSE_EQ|INZ000000001","isin":"INZ000000001","trading_symbol":"RELIANCE","name":"Reliance Industries Limited","lot_size":1,"tick_size":5,"exchange_token":"701"},
+    {"segment":"NSE_EQ","instrument_type":"EQ","exchange":"NSE","instrument_key":"NSE_EQ|INZ000000002","isin":"INZ000000002","trading_symbol":"TCS","name":"Tata Consultancy Services Limited"},
+    {"segment":"NSE_EQ","instrument_type":"EQ","exchange":"NSE","instrument_key":"NSE_EQ|INZ000000003","isin":"INZ000000003","trading_symbol":"INFY","name":"Infosys Limited"},
+    {"segment":"NSE_EQ","instrument_type":"EQ","exchange":"NSE","instrument_key":"NSE_EQ|INZ000000004","isin":"INZ000000004","trading_symbol":"HDFCBANK","name":"HDFC Bank Limited"},
+    {"segment":"NSE_EQ","instrument_type":"EQ","exchange":"NSE","instrument_key":"NSE_EQ|INZ000000005","isin":"INZ000000005","trading_symbol":"SBIN","name":"State Bank of India"},
+    {"segment":"NSE_EQ","instrument_type":"EQ","exchange":"NSE","instrument_key":"NSE_EQ|INZ000000006","isin":"INZ000000006","trading_symbol":"SYNTHETICTATAMOTORS","name":"Tata Motors Synthetic Listing"},
+    {"segment":"NSE_INDEX","instrument_type":"INDEX","exchange":"NSE","instrument_key":"NSE_INDEX|Fixture 50","trading_symbol":"NIFTY 50","name":"Nifty 50"}
+  ],
+  "BSE": [
+    {"segment":"BSE_EQ","instrument_type":"A","exchange":"BSE","instrument_key":"BSE_EQ|INZ000000001","isin":"INZ000000001","trading_symbol":"RELIANCE-B","name":"Reliance Industries Ltd","exchange_token":"702"},
+    {"segment":"BSE_EQ","instrument_type":"A","exchange":"BSE","instrument_key":"BSE_EQ|INZ000000002","isin":"INZ000000002","trading_symbol":"TCS","name":"Tata Consultancy Services Limited"},
+    {"segment":"BSE_INDEX","instrument_type":"INDEX","exchange":"BSE","instrument_key":"BSE_INDEX|Fixture Sensex","trading_symbol":"SENSEX","name":"S&P BSE SENSEX"}
+  ]
+}

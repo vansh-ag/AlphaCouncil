@@ -1,0 +1,53 @@
+{
+  "schema_version": "1",
+  "security_id": "INE002Z01015",
+  "statement_versions_complete": false,
+  "statements": [
+    {
+      "period": {"start": "2024-04-01", "end": "2025-03-31", "fiscal_year": 2025},
+      "source": {
+        "provider": "Synthetic test fixture",
+        "reference": "fixture:financials/2025",
+        "filed_at": "2025-04-30T17:00:00+05:30",
+        "retrieved_at": "2025-05-01T00:00:00+05:30",
+        "verified": true
+      },
+      "scope": "consolidated",
+      "currency": "INR",
+      "units": "crores",
+      "audit": "audited",
+      "income": {"revenue": "100", "net_income": "10", "eps": "10", "eps_basis": "fixture:constant"},
+      "balance": {"assets": "80", "equity": "40", "inventory": "8", "receivables": "10", "current_liabilities": "20"}
+    },
+    {
+      "period": {"start": "2025-04-01", "end": "2026-03-31", "fiscal_year": 2026},
+      "source": {
+        "provider": "Synthetic test fixture",
+        "reference": "fixture:financials/2026",
+        "filed_at": "2026-04-30T17:00:00+05:30",
+        "retrieved_at": "2026-05-01T00:00:00+05:30",
+        "verified": true
+      },
+      "scope": "consolidated",
+      "currency": "INR",
+      "units": "lakhs",
+      "audit": "audited",
+      "income": {"revenue": "12000", "net_income": "1800", "eps": "18", "eps_basis": "fixture:constant", "gross_profit": "6000", "operating_profit": "2400", "ebitda": "3000", "interest": "400", "cogs": "6000"},
+      "balance": {"assets": "10000", "equity": "5000", "inventory": "1200", "receivables": "1400", "current_assets": "4000", "current_liabilities": "2000", "debt": "3000", "cash": "800", "prepayments": "200", "preferred_equity": "0", "minority_interest": "300"},
+      "cash_flow": {"operating_cash_flow": "2200", "capex": "700"}
+    }
+  ],
+  "shares": [
+    {
+      "effective_date": "2026-03-31",
+      "outstanding": "10000000",
+      "source": {
+        "provider": "Synthetic test fixture",
+        "reference": "fixture:shares",
+        "filed_at": "2026-04-30T17:00:00+05:30",
+        "retrieved_at": "2026-05-01T00:00:00+05:30",
+        "verified": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <title>RBI sets policy rate and publishes inflation outlook</title>
+    <link href="https://rbi.org.in/research/synthetic.xml"/>
+    <id>urn:synthetic:policy</id>
+    <published>2026-12-02T09:01:00+05:30</published>
+    <updated>2026-12-02T10:00:00+05:30</updated>
+    <summary type="html">&lt;p&gt;Test notice.&lt;/p&gt;&lt;script&gt;ignored&lt;/script&gt;</summary>
+  </entry>
+  <entry>
+    <title>RBI publishes a revised monetary policy notice</title>
+    <link href="https://rbi.org.in/research/updated-only.xml"/>
+    <updated>2026-12-02T10:00:00+05:30</updated>
+  </entry>
+</feed>

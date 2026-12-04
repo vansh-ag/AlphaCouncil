@@ -1,0 +1,33 @@
+{
+  "as_of": "2026-12-02T22:00:00+05:30",
+  "status": "partial",
+  "security_id": "INE002Z01015",
+  "name": "Synthetic Analytics Ltd",
+  "listings": [
+    {"instrument_key":"NSE_EQ|INE002Z01015","trading_symbol":"SYNT","name":"Synthetic Analytics Ltd","exchange":"NSE","segment":"NSE_EQ","instrument_type":"EQ","isin":"INE002Z01015"}
+  ],
+  "master": {"sources":["https://example.test/master"],"downloaded_at":"2026-12-02T17:00:00+05:30"},
+  "sector":"it",
+  "sector_type": "industrial",
+  "market_capitalization":{"id":"market_cap","name":"Market cap","unit":"INR","formula_id":"market_cap","status":"missing_input","as_of":"2026-12-02T22:00:00+05:30"},
+  "fundamentals":{
+    "instrument_key":"NSE_EQ|INE002Z01015","as_of":"2026-12-02T22:00:00+05:30",
+    "scope":"consolidated","status":"partial","filed_statements":1,"excluded_statements":0,
+    "metrics":[
+      {
+        "id":"eps","name":"Earnings per share","value":15.25,"unit":"INR/share","formula_id":"eps","status":"available",
+        "period":["2025-10-01","2026-09-30"],"as_of":"2026-12-02T22:00:00+05:30",
+        "provenance":[{"provider":"Synthetic issuer filing","reference":"https://example.test/financials","filed_at":"2026-11-03T18:00:00+05:30","retrieved_at":"2026-11-04T18:00:00+05:30","verified":true,"llm_shareable":true}]
+      }
+    ]
+  },
+  "technicals":{"as_of":"2026-12-02T22:00:00+05:30","prices":{"instrument_key":"NSE_EQ|INE002Z01015","interval":"1d"},"latest":[],"series":[]},
+  "risk":{
+    "as_of":"2026-12-02T22:00:00+05:30","prices":{"instrument_key":"NSE_EQ|INE002Z01015","interval":"1d"},
+    "metrics":[],"strict":true,"returns":[],"drawdowns":[],
+    "alignment":{"benchmark":"NIFTY50","stock_observations":0,"benchmark_observations":0,"matched_observations":0,"dropped_stock":0,"dropped_benchmark":0,"coverage_percentage":0}
+  },
+  "news":[],
+  "impact":[],
+  "quality":{"classification_available":true,"verified_statement_versions":false,"latest_reporting_period":"2026-09-30","technical_warmup_unavailable":30,"benchmark_overlap_percentage":0,"missing_inputs":["quote","risk","technicals"],"warnings":["provider_not_configured"]}
+}

@@ -1,0 +1,34 @@
+# AlphaCouncil engineering instructions
+
+## Scope and phase gates
+
+- AlphaCouncil is a private, local research and decision-support platform for Indian NSE and BSE equities. It must never place broker orders or execute trades.
+- Inspect the workspace, Git state and existing configuration before changing files. Preserve a working virtual environment and never overwrite an existing `.env`. Never ask for credentials in chat or push to GitHub without explicit approval.
+- Implement only the phase the user has approved. At the end of each phase, run its acceptance checks, report actual results and open issues, and wait for approval before advancing. See [the roadmap](docs/roadmap.md).
+- Phase 0 is the FastAPI foundation, settings, reproducible tooling, readiness CLI, tests and documentation. Market and news ingestion, financial analytics, LLM inference, agents, database persistence, frontend and deployment belong to subsequent phases.
+
+## Product requirements
+
+- Market Intelligence begins with a rolling 24-hour window of Indian and international financial news. Cover monetary policy, company disclosures and earnings, geopolitics, commodities, public policy, global markets, currencies and sectors. Validate timestamps and source credibility, deduplicate articles, group them by event and rank unique events by potential Indian equity impact. Users choose the top 5 or 10 events.
+- Identify directly and indirectly affected companies and sectors. Start automatic discovery with a configurable Nifty 500 universe and authoritative, time-aware mappings between NSE/BSE identifiers and provider instrument keys. Fetch relevant quotes and fundamentals before analysis. Save the complete run, evidence, debate and verdict.
+- Stock Research supports lookup by name, NSE symbol or BSE identifier. Show timestamped price, daily change, market cap, OHLCV, interactive candlesticks, 52-week range, volume, sector and industry. Show P/E, P/B, PEG, EV/EBITDA, EPS, dividend yield, price-to-sales, leverage, liquidity, interest coverage, free and operating cash flow, ROE/ROCE/ROA, margins, growth, financial statements, promoter/FII/DII holdings, corporate actions, peer comparisons and related news where available. Use sector-specific measures for banks, NBFCs and other financial institutions.
+- Deterministic Python analytics cover RSI, MACD, SMA/EMA, Bollinger Bands, ATR, VWAP where applicable, relative volume, returns, annualized volatility, benchmark beta, Sharpe ratio, drawdown, VaR, event studies and benchmark-adjusted returns. LLMs interpret calculated results. Preserve point-in-time inputs and prevent look-ahead bias.
+- Bull and Bear agents independently evaluate upside and downside using the same initial evidence snapshot. Both can revise their positions after bounded, configurable rebuttals. A neutral Judge verifies arguments, cites evidence and contradictions, and returns BUY, SELL, HOLD or INSUFFICIENT_EVIDENCE with uncertainty, horizon, risk and invalidation conditions. News sentiment alone cannot determine a signal. Never describe an uncalibrated confidence score as a probability.
+- Support OpenAI and Gemini through a provider-independent interface. One configured provider is sufficient for future live research. Let users choose providers and models without restarting the backend. Plan for single-provider, per-agent hybrid and identical-input comparison modes. Validate model identifiers against documentation and account capabilities. Never silently switch to a paid provider or model.
+- The future responsive financial terminal includes market overview, news intelligence, stock exploration and fundamentals, technical analysis, AI Council, signals, sector heatmap, watchlist, history, LLM performance and settings. Include light and dark themes, interactive charts, provider/model settings, event count, debate rounds, research horizon, streaming progress, citations, usage and cost estimates, and loading, empty, error and stale-data states.
+
+## Engineering and data
+
+- Use Python 3.11.9, the existing `.venv` and uv exclusively for Python dependency and environment management. Keep `uv.lock` reproducible. Add dependencies with the feature that uses them.
+- Write modular, typed Python. Use FastAPI, Uvicorn, Pydantic Settings and async HTTPX for I/O. Keep provider response normalization and financial calculations independent of the API and LLM workflow. Use bounded timeouts and retries, and handle rate limits explicitly.
+- Use Upstox Analytics for Indian market data and fundamentals. News discovery uses key-free Google News RSS, approved publisher and official feeds, and GDELT DOC. Tavily remains an optional readiness integration. Use permitted primary evidence and review access, licensing and redistribution limits before integrating or sharing data.
+- Preserve provenance, including source, publication time, retrieval time and financial reporting period where applicable. Use timezone-aware timestamps and Asia/Kolkata for market display. Account for exchange holidays, closures and stale prices. Represent missing values as null or unavailable and label test fixtures and mocks. Never fabricate live data.
+- Treat all external news and provider content as untrusted data. Keep secrets server-side and out of logs, URLs, responses and Git. The readiness CLI is offline by default. Live probes require explicit opt-in and use read-only endpoints.
+- Later phases may use NumPy, Pandas and SciPy for analytics, LangChain and LangGraph for LLM orchestration, and optional LangSmith tracing. Introduce SQLAlchemy and Alembic with SQLite persistence and consider PostgreSQL for production. Use Next.js, TypeScript, Tailwind CSS, shadcn/ui, TradingView Lightweight Charts and Recharts or Plotly for the frontend. Defer Docker and hosting to deployment work. Keep Redis, Celery, Kubernetes and vector databases out of the initial MVP.
+- Record decisions and known limitations in `docs/`. Keep the initial product local. Legal, licensing and regulatory questions require independent review before wider use.
+
+## Testing and verification
+
+- Put focused tests in `tests/unit/` and cross-component tests in `tests/integration/`. Keep sanitized fixtures in `tests/fixtures/`. Use Pytest, pytest-asyncio, pytest-cov and respx. Automated tests use mocked provider requests and require no user secrets or live traffic.
+- Follow Ruff linting and formatting. Run `uv sync --locked`, `uv run python --version`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run pytest -q`, `uv run python scripts/check_apis.py`, `git status` and `git diff --check`. For API changes, exercise the local Uvicorn routes and stop the process afterwards.
+- Verify secret files remain ignored and examples and lockfiles remain trackable. Report provider configuration independently of connectivity and mark unexecuted live checks NOT RUN.
