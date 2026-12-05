@@ -449,7 +449,7 @@ class AnalyticsEngine:
             False,
         )
 
-    def evidence(
+    async def evidence(
         self,
         data: ResearchInput,
         as_of: datetime,
@@ -459,14 +459,14 @@ class AnalyticsEngine:
         issues, related, mapped = [], [], []
         if news_id is not None:
             try:
-                retained = self.news.get(news_id)
+                retained = await self.news.retained(news_id)
             except NewsError:
                 issues.append("retained_news_run_unavailable")
             else:
                 if retained.completed_at > as_of:
                     issues.append("retained_news_run_after_as_of")
                 else:
-                    _, resolver = self.impact._index(data.catalog)
+                    _, resolver = await asyncio.to_thread(self.impact._index, data.catalog)
                     articles = {article.article_id: article for article in retained.evidence}
                     for event in retained.events:
                         references = []
@@ -508,7 +508,7 @@ class AnalyticsEngine:
                             )
         if impact_id is not None:
             try:
-                retained_impact = self.impact.get(impact_id)
+                retained_impact = await self.impact.retained(impact_id)
             except ImpactError:
                 issues.append("retained_impact_run_unavailable")
             else:
@@ -571,8 +571,7 @@ class AnalyticsEngine:
             asyncio.to_thread(summaries),
             self.profile_risk(stock_prices, data, risk_start, today, as_of, historical),
         )
-        related, mapped, evidence_issues = await asyncio.to_thread(
-            self.evidence,
+        related, mapped, evidence_issues = await self.evidence(
             data,
             as_of,
             news_id,

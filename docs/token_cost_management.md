@@ -1,5 +1,7 @@
 # Token and cost controls
 
+Phase 7 persists reservations for both synchronous and background research before generation and applies the configured IST daily ceiling across restarts. A second short transaction records dispatch intent before contacting the provider. Completion stores only sanitized metadata, available token counters and estimated cost. A crash or cancellation may leave an intent without a response. That outcome remains uncertain and its reservation is retained. Null counters represent missing reports. The usage summary exposes observed totals and the number of missing values. [Usage API](research_history.md)
+
 ## Council workflow reservations
 
 All fresh openings, debate responses and the Judge draw from one ledger. Preflight counts the required attempts, estimates the known schema, system and evidence bytes with the existing framing reserve, and budgets each output including reasoning. It allocates remaining input capacity across future generations for the validated transcript, subject to each model and global input limit. One atomic reservation covers the whole workflow in the shared daily ledger before generation. Both prompts in a pair must fit their slots before either dispatches. If later validated content exceeds a slot, the run stops and preserves its validated history.
@@ -31,7 +33,7 @@ Input reservations count UTF-8 bytes of the system prompt, JSON Schema and compa
 
 Both providers' selected generation endpoints cap visible output and thinking together. OpenAI reports `output_tokens` inclusive of reasoning. Gemini Interactions reports visible output separately from `total_thought_tokens`, which is added at most once for estimated billing. If component fields are absent, the adapter can use a conservative aggregate residual for output cost when total and input counts are available. Individual missing counters remain null. A run with incomplete usage reports missing aggregate counters. [Gemini combined output cap](https://aistudio.google.com/docs/thinking#token-limits) · [OpenAI combined output cap](https://developers.openai.com/api/docs/guides/token-counting#understand-output-token-counts)
 
-The initial two attempts reserve their maximum estimated input and output atomically before dispatch. A retry or repair requires a separate reservation. Transient timeout, 5xx or rate-limit errors can consume a single retry, with bounded delay and no provider switching. Missing pricing or unsupported output controls prevent dispatch. The optional daily ceiling is a process-local IST-day reservation ledger. Reservations for ambiguous failures are kept because billing may have occurred. Estimates and reservations are local controls; exact invoices and spending across processes remain account-level concerns.
+The initial two attempts reserve their maximum estimated input and output atomically before dispatch. A retry or repair requires a separate reservation. Transient timeout, 5xx or rate-limit errors can consume a single retry, with bounded delay and no provider switching. Missing pricing or unsupported output controls prevent dispatch. The optional daily ceiling uses the IST day. Reservations for ambiguous failures are kept because billing may have occurred. Exact invoices and spending outside this database remain account-level concerns.
 
 | Variable | Default and bounds |
 | --- | --- |
@@ -47,4 +49,4 @@ The initial two attempts reserve their maximum estimated input and output atomic
 | `LLM_ENABLE_OUTPUT_REPAIR` | False. |
 | `LLM_CACHE_TTL_SECONDS` | 900, range 1–3,600. |
 
-A bounded in-memory cache reuses only validated runs with identical snapshot hash, provider, model, prompt and validator versions, horizon and generation/budget settings. An explicit repeated `as_of` can reproduce the same snapshot. A new current timestamp makes a different snapshot. Identical concurrent requests coalesce. Cache hits preserve original usage metadata and make zero new inference calls. Exceeding retention or restarting the process drops cached research and the optional daily ledger.
+A bounded in-memory cache reuses only validated runs with identical snapshot hash, provider, model, prompt and validator versions, horizon and generation/budget settings. An explicit repeated `as_of` can reproduce the same snapshot. A new current timestamp makes a different snapshot. Identical concurrent requests coalesce. Cache hits preserve original usage metadata and make zero new inference calls. Inference cache entries expire independently of retained Phase 7 history and reservations.

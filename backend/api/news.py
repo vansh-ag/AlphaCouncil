@@ -40,12 +40,12 @@ async def run_news(
 
 @router.get("/runs/{run_id}", responses={404: {"model": ErrorResponse}})
 async def get_run(engine: Engine, run_id: UUID) -> NewsRun:
-    return engine.get(run_id)
+    return await engine.retained(run_id)
 
 
 @router.get("/latest", responses={404: {"model": ErrorResponse}})
 async def latest_run(engine: Engine) -> NewsRun:
-    return engine.get()
+    return await engine.retained()
 
 
 @router.get("/categories")

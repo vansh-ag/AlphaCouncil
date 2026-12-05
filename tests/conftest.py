@@ -18,6 +18,7 @@ def isolate_settings(monkeypatch):
     for name in Settings.model_fields:
         for key in (name, name.upper()):
             monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("DATABASE_ENABLED", "false")
 
 
 @pytest.fixture

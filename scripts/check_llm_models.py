@@ -17,7 +17,7 @@ from backend.main import create_app  # noqa: E402
 
 
 async def check(args):
-    app = create_app(Settings())
+    app = create_app(Settings(database_enabled=False))
     async with app.router.lifespan_context(app):
         engine = app.state.research_engine
         providers = [

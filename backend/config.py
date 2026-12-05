@@ -158,7 +158,16 @@ class Settings(BaseSettings):
     impact_industry_mapping: dict[str, str] = Field(default_factory=dict, max_length=100)
     impact_rules: tuple[TransmissionRule, ...] | None = Field(default=None, max_length=100)
 
-    database_url: SecretStr = SecretStr("sqlite+aiosqlite:///./alphacouncil.db")
+    database_url: SecretStr = SecretStr("sqlite+aiosqlite:///./data/alphacouncil.db")
+    database_enabled: bool = True
+    database_busy_timeout_ms: int = Field(default=5000, ge=100, le=15000)
+    database_enable_wal: bool = True
+    job_max_queued_runs: int = Field(default=20, ge=1, le=100)
+    job_shutdown_grace_seconds: float = Field(default=15, ge=0, le=60)
+    job_heartbeat_interval_seconds: float = Field(default=10, gt=0, le=60)
+    sse_heartbeat_interval_seconds: float = Field(default=15, gt=0, le=60)
+    sse_max_connections: int = Field(default=20, ge=1, le=100)
+    sse_replay_batch_size: int = Field(default=100, ge=1, le=200)
     langsmith_tracing: bool = False
     langsmith_api_key: SecretStr | None = None
     enable_trade_execution: bool = False

@@ -23,7 +23,10 @@ from backend.schemas.council import CouncilRequest
 
 
 async def council(args):
-    app = create_app(Settings())
+    settings = Settings()
+    app = create_app(
+        settings if args.live else settings.model_copy(update={"database_enabled": False})
+    )
     async with app.router.lifespan_context(app):
         service = app.state.council_engine
         market = app.state.market_service

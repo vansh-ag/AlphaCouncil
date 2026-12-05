@@ -15,13 +15,19 @@ from backend import __version__
 from backend.analytics.service import AnalyticsEngine
 from backend.api.analytics import router as analytics_router
 from backend.api.council import router as council_router
+from backend.api.history import router as history_router
 from backend.api.impact import router as impact_router
+from backend.api.jobs import router as jobs_router
 from backend.api.market import market_error_payload, router
 from backend.api.news import router as news_router
 from backend.api.research import router as research_router
 from backend.config import Settings
 from backend.council.service import CouncilEngine
+from backend.db.jobs import JobError, JobRepository
+from backend.db.runs import RunRepository
+from backend.db.session import Database, DatabaseError
 from backend.impact_engine.pipeline import ImpactEngine, ImpactError
+from backend.jobs.manager import JobManager
 from backend.market_data.base import MarketDataError
 from backend.market_data.service import MarketService
 from backend.news_engine.pipeline import NewsEngine, NewsError
@@ -71,11 +77,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 settings,
             )
             application.state.council_engine = CouncilEngine(application.state.research_engine)
+            application.state.jobs = None
+            application.state.sse_connections = 0
+            db = None
             try:
+                if settings.database_enabled:
+                    db = Database(settings)
+                    await db.verify()
+                    repository = RunRepository(db)
+                    audit = JobRepository(db, repository)
+                    research = application.state.research_engine
+                    research.repository = application.state.news_engine.repository = repository
+                    application.state.impact_engine.repository = repository
+                    research.audit = audit
+                    application.state.jobs = JobManager(
+                        audit, research, application.state.council_engine, settings
+                    )
+                    await application.state.jobs.start()
                 yield
             finally:
-                await application.state.council_engine.close()
-                await application.state.research_engine.close()
+                try:
+                    if application.state.jobs is not None:
+                        await application.state.jobs.close()
+                    await application.state.council_engine.close()
+                    await application.state.research_engine.close()
+                finally:
+                    if db is not None:
+                        await db.close()
 
     app = FastAPI(title=settings.app_name, version=__version__, lifespan=lifespan)
     app.include_router(router)
@@ -84,10 +112,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(analytics_router)
     app.include_router(research_router)
     app.include_router(council_router)
+    app.include_router(jobs_router)
+    app.include_router(history_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "Idempotency-Key", "Last-Event-ID"],
     )
 
     @app.exception_handler(MarketDataError)
@@ -112,6 +143,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await handle_impact_error(request, ImpactError("invalid_request"))
         if request.url.path.startswith(("/api/v1/llm/", "/api/v1/research/", "/api/v1/council/")):
             return await handle_research_error(request, ResearchError("invalid_request"))
+        if request.url.path.startswith(("/api/v1/jobs", "/api/v1/usage/")):
+            return await handle_job_error(request, JobError("invalid_request", 422))
         return await request_validation_exception_handler(request, error)
 
     @app.exception_handler(NewsError)
@@ -134,6 +167,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def handle_research_error(_: Request, error: ResearchError) -> JSONResponse:
         return JSONResponse(
             {"error": {"code": error.code, "message": error.message}}, status_code=error.status
+        )
+
+    @app.exception_handler(JobError)
+    async def handle_job_error(_: Request, error: JobError) -> JSONResponse:
+        return JSONResponse(
+            {"error": {"code": error.code, "message": error.code.replace("_", " ")}},
+            status_code=error.status,
+        )
+
+    @app.exception_handler(DatabaseError)
+    async def handle_database_error(_: Request, error: DatabaseError) -> JSONResponse:
+        return JSONResponse(
+            {"error": {"code": "database_unavailable", "message": str(error)}}, status_code=503
         )
 
     @app.get("/api/v1/health")

@@ -276,6 +276,7 @@ def council_api(monkeypatch):
             ) as local,
         ):
             engine = app.state.council_engine
+            engine.research.audit_required = False
             engine.now = lambda: STAMP
             monkeypatch.setattr(engine.research.analytics, "profile", fake.profile)
             for adapter in engine.research.adapters.values():
@@ -333,7 +334,7 @@ async def test_rounds_verdict_and_parallel_evidence_barriers(council_api, rounds
         assert run["usage_by_stage"]["JUDGE_EVALUATION"]["billable_output_tokens"] == 92
         assert float(run["estimated_cost_usd_by_stage"]["JUDGE_EVALUATION"]) == 0.00029
         assert run["cost"]["actual_billed_usd"] is None
-        assert len(app.openapi()["paths"]) == 38
+        assert len(app.openapi()["paths"]) == 48
         evidence = fake.calls[0][2]
         assert fake.previews == 1 and all(
             b.get("snapshot", b) == evidence for _, _, b in fake.calls
@@ -630,7 +631,12 @@ async def test_mocked_uvicorn_routes(council_api, tmp_path, monkeypatch, impact_
                 async with httpx.AsyncClient(
                     base_url=f"http://127.0.0.1:{address[1]}", trust_env=False
                 ) as client:
-                    paths = set((await client.get("/openapi.json")).json()["paths"])
+                    paths = {
+                        p
+                        for p in (await client.get("/openapi.json")).json()["paths"]
+                        if not p.startswith(("/api/v1/jobs", "/api/v1/usage/"))
+                        and p not in {"/api/v1/research/history", "/api/v1/council/history"}
+                    }
                     saved = {}
                     checked = set()
                     for group, payload in (

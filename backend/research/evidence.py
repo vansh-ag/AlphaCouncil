@@ -8,7 +8,13 @@ from backend.llm.registry import estimate_input_tokens
 from backend.market_data.base import IST
 from backend.research.prompts import SCHEMA_TEXT, canonical, digest
 from backend.schemas.analytics import Metric, Profile
-from backend.schemas.research import EvidenceItem, EvidenceSnapshot, EvidenceSufficiency, Kind
+from backend.schemas.research import (
+    EvidenceItem,
+    EvidenceSnapshot,
+    EvidenceSufficiency,
+    Horizon,
+    Kind,
+)
 
 PREFIX = {
     "fundamental": "FUND",
@@ -317,7 +323,7 @@ def wire(
 
 
 def build(
-    profile: Profile, input_limit: int, longest_prompt: str
+    profile: Profile, input_limit: int, longest_prompt: str, horizon: Horizon | None = None
 ) -> tuple[EvidenceSnapshot, str | None]:
     available, sufficiency = pack(profile)
     metrics = {item.original_id: item for item in available if item.kind == "fundamental"}
@@ -390,6 +396,8 @@ def build(
         else None
     )
     data = {
+        "horizon": horizon,
+        "symbols": tuple(sorted({listing.trading_symbol.upper() for listing in profile.listings})),
         "security_id": profile.security_id,
         "name": profile.name,
         "as_of": as_of.isoformat(),

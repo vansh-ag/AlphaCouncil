@@ -25,7 +25,7 @@ async def research(args: argparse.Namespace) -> Profile:
     if explicit is not None and explicit.tzinfo is None:
         raise ValueError("Timestamp needs an offset")
     as_of = analysis_time(explicit)
-    app = create_app(Settings())
+    app = create_app(Settings(database_enabled=False))
     async with app.router.lifespan_context(app):
         return await app.state.analytics_engine.profile(
             key, as_of, args.scope, explicit is not None

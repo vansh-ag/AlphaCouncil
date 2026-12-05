@@ -71,3 +71,13 @@ Phase 0 health is process-only. CLI status is scoped to the probe endpoint and c
 | Keep original claims and create explicit revision IDs. | The Judge can trace a changed position and the validator can reject references to superseded claims. |
 | Require local quote verification and shareable evidence for a decision. | A valid business observation, missing prices or news sentiment alone cannot establish a directional signal. |
 | Retain only sanitized, validated arguments in memory. | Raw completions, private data and credentials stay out of the API. SQLite and streaming require Phase 7 approval. |
+
+## Phase 7
+
+| Decision | Rationale |
+| --- | --- |
+| Use async SQLAlchemy Core and explicit Alembic migrations for SQLite. | A small relational schema indexes typed JSON without duplicating the validation model. |
+| Store results and snapshot hashes separately. | Multiple runs can reference immutable evidence with its original reporting periods and sources. |
+| Run one bounded asyncio worker and require durable dispatch intent. | Queue claims survive restart, and uncertain provider requests remain available for review without automatic replay. |
+| Replay SSE directly from the durable event log. | A sequence cursor spans replay and live progress without an in-memory handoff. |
+| Keep database upgrade and backup explicit. | The operator can verify schema state and preserve local research before changing it. |

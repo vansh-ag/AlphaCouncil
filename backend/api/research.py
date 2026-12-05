@@ -53,12 +53,12 @@ async def run(service: Service, payload: ResearchRequest) -> ResearchRun:
 
 @router.get("/research/runs/{run_id}")
 async def retained(service: Service, run_id: UUID) -> ResearchRun:
-    return service.get(run_id)
+    return await service.retained(run_id)
 
 
 @router.get("/research/latest")
 async def latest(service: Service) -> ResearchRun:
-    return service.get()
+    return await service.retained()
 
 
 @router.get("/research/evidence/{snapshot_id}")
@@ -68,6 +68,6 @@ async def evidence(
     snapshot_id: Annotated[str, Path(pattern=r"^[a-f0-9]{64}$")],
 ) -> EvidenceSnapshot:
     try:
-        return service.snapshot(snapshot_id)
+        return await service.retained_snapshot(snapshot_id)
     except ResearchError:
         return request.app.state.council_engine.snapshot(snapshot_id)

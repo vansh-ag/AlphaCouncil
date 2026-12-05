@@ -21,7 +21,12 @@ uv run python --version
 if (-not (Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
 ```
 
-The app starts with its defaults when `.env` is absent. Configure optional backend-only credentials in the ignored local `.env`. Environment variables take precedence over that file. Use a JSON array for `CORS_ORIGINS`. The default permits `http://localhost:3000` and `http://127.0.0.1:3000`. Set it to `[]` to disable cross-origin access. Leave model IDs blank until validated for the account. Research, budget, database and tracing settings are reserved for later phases.
+Configure optional backend-only credentials in the ignored local `.env`. Environment variables take precedence over that file. Use a JSON array for `CORS_ORIGINS`. The default permits `http://localhost:3000` and `http://127.0.0.1:3000`. Set it to `[]` to disable cross-origin access. Leave model IDs blank until validated for the account. Initialize the database before starting the API.
+
+```powershell
+uv run alembic upgrade head
+uv run python scripts/check_database.py
+```
 
 ## API readiness
 
@@ -132,6 +137,10 @@ uv run python scripts/run_council.py --symbol TCS --provider gemini --rounds 1 -
 ```
 
 The preview uses local evidence and reports blockers without calling a provider. See the [council API and CLI](docs/debate_engine.md), [Judge contract](docs/council_judge.md) and [decision policy](docs/council_decision_policy.md).
+
+## Phase 7 persistence
+
+The local API stores research evidence, runs, transcripts and usage in SQLite. Submit background research through `/api/v1/jobs/research` or `/api/v1/jobs/council`. Status URLs include a durable SSE progress stream and result URL. Keep a single loopback backend process per database. [Migrations and backup](docs/database_migrations.md) · [Jobs](docs/background_jobs.md) · [SSE](docs/progress_streaming.md) · [History and usage](docs/research_history.md)
 
 ## Run checks
 
