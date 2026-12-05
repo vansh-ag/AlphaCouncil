@@ -35,7 +35,7 @@ Engine = Annotated[ImpactEngine, Depends(impact_engine)]
 @router.post("/run", responses={404: {"model": ErrorResponse}, 429: {"model": ErrorResponse}})
 async def run_impact(engine: Engine, news: News, options: ImpactRequest) -> ImpactMappingRun:
     try:
-        retained = news.get(options.news_run_id)
+        retained = await news.retained(options.news_run_id)
     except NewsError:
         raise ImpactError("source_news_run_not_found") from None
     return await engine.run(options, retained)
@@ -43,12 +43,12 @@ async def run_impact(engine: Engine, news: News, options: ImpactRequest) -> Impa
 
 @router.get("/runs/{run_id}", responses={404: {"model": ErrorResponse}})
 async def retained_run(engine: Engine, run_id: UUID) -> ImpactMappingRun:
-    return engine.get(run_id)
+    return await engine.retained(run_id)
 
 
 @router.get("/latest", responses={404: {"model": ErrorResponse}})
 async def latest(engine: Engine) -> ImpactMappingRun:
-    return engine.get()
+    return await engine.retained()
 
 
 @router.get("/sectors")

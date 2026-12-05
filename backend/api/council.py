@@ -85,14 +85,14 @@ async def latest(
     provider: LLMProvider | None = None,
     horizon: Horizon | None = None,
 ) -> CouncilRun:
-    return engine.latest(instrument_key=instrument_key, provider=provider, horizon=horizon)
+    return await engine.retained(instrument_key=instrument_key, provider=provider, horizon=horizon)
 
 
 @router.get("/runs/{run_id}")
 async def retained(run_id: UUID, engine: Engine) -> CouncilRun:
-    return engine.get(run_id)
+    return await engine.retained(run_id)
 
 
 @router.get("/runs/{run_id}/transcript")
 async def transcript(run_id: UUID, engine: Engine) -> Transcript:
-    return engine.get(run_id).transcript
+    return (await engine.retained(run_id)).transcript

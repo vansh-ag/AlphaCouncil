@@ -32,7 +32,9 @@ async def research(args):
         impact_run_id=args.impact_run_id,
         budget=RunBudget(max_attempts=2, max_cost_usd=args.max_cost_usd),
     )
-    app = create_app(settings)
+    app = create_app(
+        settings if args.live else settings.model_copy(update={"database_enabled": False})
+    )
     async with app.router.lifespan_context(app):
         engine = app.state.research_engine
         if args.live:

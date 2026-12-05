@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from backend.analytics.service import AnalyticsEngine
 from backend.config import Settings
+from backend.jobs.context import job_context, run_context
 from backend.llm.budget import Ledger, Reservations
 from backend.llm.providers import RETRYABLE, Adapter, GeminiAdapter, OpenAIAdapter, ProviderError
 from backend.llm.registry import (
@@ -55,6 +56,7 @@ from backend.schemas.research import (
 )
 
 ERRORS = {
+    "database_required": (503, "Live inference requires the migrated research database"),
     "refresh_rate_limited": (429, "Council refresh requests are limited to one every five seconds"),
     "incompatible_research_run": (409, "Retained openings are incompatible with this council"),
     "invalid_request": (422, "Invalid research request"),
@@ -112,6 +114,9 @@ def decode_analysis(output: str) -> AgentAnalysis:
 class ResearchEngine:
     def __init__(self, analytics: AnalyticsEngine, client: httpx.AsyncClient, settings: Settings):
         self.analytics, self.settings = analytics, settings
+        self.repository = None
+        self.audit = None
+        self.audit_required = True
         self.adapters: dict[LLMProvider, Adapter] = {
             "gemini": GeminiAdapter(
                 client, settings.google_api_key, settings.llm_request_timeout_seconds
@@ -216,6 +221,43 @@ class ResearchEngine:
             raise ResearchError("snapshot_not_found")
         return result
 
+    async def retained(self, run_id: UUID | None = None) -> ResearchRun:
+        if self.repository is not None:
+            result = await self.repository.get(ResearchRun, run_id)
+            if result is not None:
+                return result
+        return self.get(run_id)
+
+    async def retained_snapshot(self, snapshot_id: str) -> EvidenceSnapshot:
+        if self.repository is not None:
+            snapshot = await self.repository.snapshot(snapshot_id)
+            if snapshot is not None:
+                return snapshot
+        return self.snapshot(snapshot_id)
+
+    async def reserve(self, ledger, day, tokens, cost, count=1):
+        self.require_inference_database()
+        if self.audit is None:
+            return self.reservations.reserve(ledger, day, tokens, cost, count)
+        return await self.audit.reserve(
+            str(run_context.get()),
+            job_context.get(),
+            ledger,
+            day,
+            tokens,
+            cost,
+            count,
+            self.settings.llm_daily_budget_usd,
+        )
+
+    def require_inference_database(self):
+        if self.audit_required and self.audit is None:
+            raise ResearchError("database_required")
+
+    async def progress(self, name, stage, **kwargs):
+        if self.audit is not None and (job_id := job_context.get()):
+            await self.audit.progress(job_id, name, stage, **kwargs)
+
     def settings_for(self, request: ResearchRequest):
         provider = request.provider or self.settings.default_llm_provider
         configured_model = self.configured_model(provider)
@@ -251,7 +293,10 @@ class ResearchEngine:
         if self.settings.llm_enable_output_repair:
             longest += REPAIR
         snapshot, body = evidence.build(
-            profile, self.settings.llm_max_input_tokens_per_agent or 4000, longest
+            profile,
+            self.settings.llm_max_input_tokens_per_agent or 4000,
+            longest,
+            request.research_horizon,
         )
         if self.has_credential(snapshot.model_dump_json()) or (body and self.has_credential(body)):
             raise ResearchError("unsafe_evidence")
@@ -278,7 +323,8 @@ class ResearchEngine:
         )
 
     async def run(self, request: ResearchRequest) -> ResearchRun:
-        key = canonical(request.model_dump(mode="json"))
+        job_id = job_context.get()
+        key = canonical([job_id, request.model_dump(mode="json")])
         if self.active and not self.active[1].done():
             if self.active[0] != key:
                 raise ResearchError("research_busy")
@@ -294,7 +340,7 @@ class ResearchEngine:
                 completed.exception()  # Observe failures if a client disconnected.
 
         task.add_done_callback(release)
-        return await asyncio.shield(task)
+        return await task if job_id else await asyncio.shield(task)
 
     @staticmethod
     def _cache_status(run: ResearchRun, status: str) -> ResearchRun:
@@ -302,10 +348,14 @@ class ResearchEngine:
         return run.model_copy(update={"diagnostics": diagnostics})
 
     async def _run(self, request: ResearchRequest) -> ResearchRun:
+        run_id = uuid4()
+        run_context.set(run_id)
         started_at = datetime.now(IST)
         deadline = monotonic() + (self.settings.llm_run_timeout_seconds or 120)
         provider, model = self.settings_for(request)
+        await self.progress("EVIDENCE_PREPARATION_STARTED", "EVIDENCE")
         snapshot, body = await self.preview(request, started_at)
+        await self.progress("EVIDENCE_READY", "EVIDENCE", snapshot=snapshot)
         ledger = Ledger.from_settings(self.settings, request.budget)
         low_evidence = snapshot.sufficiency.status in {"insufficient", "invalid_or_stale"}
         pricing = None
@@ -327,6 +377,7 @@ class ResearchEngine:
                 raise ResearchError("model_required")
             if not self.settings.llm_enable_live_inference:
                 raise ResearchError("live_inference_disabled")
+            self.require_inference_database()
             caps = MODELS[provider, model]
             pricing = caps.pricing
             upper_input = snapshot.estimated_input_tokens
@@ -378,9 +429,7 @@ class ResearchEngine:
                 access = "upstream_timeout"
             if access != "listed":
                 results = [self._empty(role, request, access) for role in ROLES]
-            elif not self.reservations.reserve(
-                ledger, datetime.now(IST).date(), 2 * tokens, 2 * cost, 2
-            ):
+            elif not await self.reserve(ledger, datetime.now(IST).date(), 2 * tokens, 2 * cost, 2):
                 raise ResearchError("budget_exhausted")
             else:
                 results = await self._parallel(
@@ -422,7 +471,7 @@ class ResearchEngine:
         run = ResearchRun(
             news_run_id=request.news_run_id,
             impact_run_id=request.impact_run_id,
-            run_id=uuid4(),
+            run_id=run_id,
             security_id=snapshot.security_id,
             provider=provider,
             model=model,
@@ -455,6 +504,15 @@ class ResearchEngine:
                 )
             ),
         )
+        if self.repository is not None:
+            await self.repository.save(
+                run,
+                snapshot,
+                instrument_key=request.instrument_key,
+                horizon=request.research_horizon,
+                job_id=job_context.get(),
+            )
+        await self.progress("RESULT_PERSISTED", "RESULT", result_id=run.run_id)
         self.latest_id = run.run_id
         self.runs.put(run.run_id, run)
         self.snapshots.put(snapshot.snapshot_id, snapshot)
@@ -528,7 +586,9 @@ class ResearchEngine:
         )
         purpose = "initial"
         for number in (1, 2):
-            response, delay = await self._attempt(provider, initial, number, purpose)
+            response, delay = await self._attempt(
+                provider, initial, number, purpose, participant=role
+            )
             if response:
                 in_tokens = response.usage.input_tokens
                 out_tokens = response.usage.billable_output_tokens
@@ -557,7 +617,7 @@ class ResearchEngine:
                         break
                     check = grounding.validate(analysis, snapshot, role, request.research_horizon)
                     if check.accepted:
-                        return base.model_copy(
+                        accepted = base.model_copy(
                             update={
                                 "status": "abstained"
                                 if analysis.status == "abstained"
@@ -572,6 +632,12 @@ class ResearchEngine:
                                 ),
                             }
                         )
+                        await self.progress(
+                            "OPENING_VALIDATED",
+                            "OPENING_ANALYSES",
+                            partial={role: accepted.model_dump(mode="json")},
+                        )
+                        return accepted
                     error = "unsupported_claims"
             if number == 2 or error == "run_timeout":
                 break
@@ -585,7 +651,7 @@ class ResearchEngine:
                 initial = initial.model_copy(update={"system": system + REPAIR})
             else:
                 break
-            if not self.reservations.reserve(
+            if not await self.reserve(
                 ledger, datetime.now(IST).date(), reserved_tokens, reserved_cost
             ):
                 error = f"{error}:retry_or_repair_budget_exhausted"
@@ -607,15 +673,39 @@ class ResearchEngine:
         )
 
     async def _attempt(
-        self, provider, request, number, purpose, schema=None
+        self,
+        provider,
+        request,
+        number,
+        purpose,
+        schema=None,
+        *,
+        stage="OPENING_ANALYSES",
+        participant="judge",
     ) -> tuple[LLMResponse | None, float | None]:
         schema = SCHEMA if schema is None else schema
         schema_text = canonical(schema)
         started = monotonic()
         delay = None
         dispatched = False
+        audit_id = None
+        job_id = job_context.get()
+        estimated = estimate_input_tokens(request.system, schema_text, request.evidence)
         try:
             async with self.semaphore:
+                if self.audit is not None:
+                    audit_id = await self.audit.dispatch(
+                        str(run_context.get()),
+                        job_id,
+                        provider,
+                        request,
+                        stage,
+                        participant,
+                        number,
+                        purpose,
+                    )
+                    if audit_id is None:
+                        return None, None
                 dispatched = True
                 response = await self.adapters[provider].generate(request, schema)
             if self.has_credential(response.output or ""):
@@ -623,29 +713,32 @@ class ResearchEngine:
             for field in ("actual_model", "request_id"):
                 if self.has_credential(getattr(response, field) or ""):
                     response = response.model_copy(update={field: None})
-            return response.model_copy(
+            response = response.model_copy(
                 update={
                     "attempt": number,
                     "purpose": purpose,
-                    "estimated_input_tokens": estimate_input_tokens(
-                        request.system, schema_text, request.evidence
-                    ),
+                    "estimated_input_tokens": estimated,
                 }
-            ), None
+            )
         except ProviderError as failure:
             error, delay = failure.code, failure.retry_after
         except asyncio.CancelledError:
             if not dispatched:
                 return None, None
             error = "run_timeout"
-        return LLMResponse(
-            provider=provider,
-            requested_model=request.model,
-            error=error,
-            attempt=number,
-            purpose=purpose,
-            latency_ms=int((monotonic() - started) * 1000),
-            estimated_input_tokens=estimate_input_tokens(
-                request.system, schema_text, request.evidence
-            ),
-        ), delay
+            audit_id = None
+        else:
+            error = None
+        if error is not None:
+            response = LLMResponse(
+                provider=provider,
+                requested_model=request.model,
+                error=error,
+                attempt=number,
+                purpose=purpose,
+                latency_ms=int((monotonic() - started) * 1000),
+                estimated_input_tokens=estimated,
+            )
+        if audit_id is not None:
+            await self.audit.complete_attempt(audit_id, job_id, stage, response)
+        return response, delay

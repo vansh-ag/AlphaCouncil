@@ -1,5 +1,48 @@
 # AlphaCouncil handover
 
+## Phase 7 backend persistence
+
+Implemented on the clean `v0.6.0` baseline at `ce8fc689bbfc0c9f2f5604cbfcadf583894e9dc0`. The baseline suite passed 214 tests. Added SQLAlchemy with its asyncio extra, aiosqlite and Alembic to the locked Python 3.11.9 environment.
+
+Both final suites passed 222 tests, including all 214 existing tests, with 94% backend statement coverage (452 of 7,183 statements unexecuted). The mocked Uvicorn checks on port 8765 exercised 38 legacy and ten new routes, including a real SSE stream with heartbeats, connection limits, reconnection and terminal closure. A one-round mocked job used five provider calls. After restart the original verdict, transcript, exact evidence hash and event replay were available with zero additional calls. Restart, cancellation, idempotency conflicts, queue backpressure and persisted daily budget limits were exercised against disposable SQLite files.
+
+The initial migration upgraded twice, verified revision `0001_phase7`, matched metadata, downgraded and re-upgraded. Backup restored queued data into a separate disposable file. Foreign keys, lock handling, connection disposal and evidence integrity were verified. The targeted scan found no credential patterns in changed files. Git ignores SQLite sidecars and private settings.
+
+| Area | Changes |
+| --- | --- |
+| SQLite | New `alembic.ini`, `migrations/`, `backend/db/{schema,session,runs,jobs}.py` and `scripts/check_database.py`. |
+| Jobs and SSE | New `backend/jobs/{context,manager}.py`, `backend/schemas/jobs.py`, `backend/api/jobs.py` and `backend/api/history.py`. |
+| Engine integration | Updated application lifespan, settings, retained news and impact services, research and council orchestration, snapshot schemas and creation, retained API handlers, and offline CLI entry points. |
+| Tests and guidance | Added `tests/integration/test_phase7.py`, adjusted legacy route assertions for the ten new paths, and updated the project setup, roadmap, architecture, accounting and decisions. |
+
+The database starts with explicit migration `0001_phase7`. The local worker recovers queued jobs and marks jobs interrupted by restart. Completed results and evidence can be read after restart with zero inference calls. Progress uses persisted sequence IDs for replay and closes after terminal events. Budget reservations, including the Judge's allocation, commit before provider dispatch intent. Uncertain attempts retain their reservations.
+
+The backend remains single-process and loopback-only for protected research operations. Offline readiness reported no configured provider credentials and an unsupported private Gemini default. Live connectivity and inference were **NOT RUN**. Paid calls were zero. The private dotenv and local research database were untouched.
+
+[SQLite and data model](database_architecture.md) · [Migrations and backups](database_migrations.md) · [Job API](background_jobs.md) · [SSE](progress_streaming.md) · [History and usage](research_history.md)
+
+### Phase 7 verification commands
+
+```powershell
+$env:UV_CACHE_DIR = '.uv-cache'
+uv sync --locked
+uv run python --version
+uv run ruff check .
+uv run ruff format --check .
+$env:COUNCIL_SMOKE_PORT = '8765'
+$env:PHASE7_SMOKE_PORT = '8765'
+uv run pytest -q
+Remove-Item Env:COUNCIL_SMOKE_PORT,Env:PHASE7_SMOKE_PORT
+uv run pytest --cov=backend --cov-report=term-missing
+uv run python scripts/check_apis.py
+uv run python scripts/run_council.py --help
+uv run python scripts/run_council.py --symbol TCS --provider gemini --rounds 1 --dry-run
+git diff --check
+git status
+```
+
+Migration commands used a disposable SQLite file. See the [migration verification procedure](database_migrations.md).
+
 ## Phase 6.1 stabilization
 
 On 5 December 2026, both final suites passed 214 tests with 94% backend statement coverage. Mocked council runs completed with 3, 5 and 7 generations. Zero and one round used the corrected defaults. Two rounds used a 60,000-token council limit and otherwise default budget settings. The mocked Uvicorn smoke test returned HTTP 200 on all 38 routes on port 8765 and confirmed the server shut down. Locked sync, Python 3.11.9, Ruff lint and format, offline readiness, CLI help and Git whitespace checks passed. See the Phase 6 commands below. The targeted credential scan found no matches in the milestone files.
@@ -135,4 +178,4 @@ The Uvicorn smoke harness used an in-process server with mocked upstream traffic
 
 ## Next approval gate
 
-Phase 7 requires approval. Proposed work covers SQLite persistence and migrations, research history and progress streaming for interrupted or completed runs. See the [roadmap](roadmap.md).
+Phase 8 requires approval. Proposed work covers the local research terminal, stock search, news intelligence, council submission, SSE progress, evidence and history views, provider settings and usage. See the [roadmap](roadmap.md).

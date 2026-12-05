@@ -74,7 +74,7 @@ The application lifespan creates one council engine alongside the independent re
 
 ## Proposed research flow
 
-The Phase 6 workflow is implemented through the Judge. The terminal and SQLite history in the diagram belong to later phases.
+The Phase 7 workflow persists results and evidence in SQLite, offers a durable asyncio job queue and streams sanitized progress events through SSE. The terminal in the diagram belongs to Phase 8. [Database architecture](database_architecture.md)
 
 ```mermaid
 flowchart TD

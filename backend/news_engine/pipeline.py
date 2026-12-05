@@ -70,6 +70,7 @@ class NewsEngine:
         providers: Iterable[NewsProvider] | None = None,
     ) -> None:
         self.settings = settings
+        self.repository = None
         self.clock = clock
         self.adapters = {
             adapter.name: adapter
@@ -113,6 +114,13 @@ class NewsEngine:
             )
             for name in PROVIDERS
         ]
+
+    async def retained(self, run_id: UUID | None = None) -> NewsRun:
+        if self.repository is not None:
+            result = await self.repository.get(NewsRun, run_id)
+            if result is not None:
+                return result
+        return self.get(run_id)
 
     async def run(self, request: NewsRequest, *, probe: bool = False) -> NewsRun:
         if self._active.locked():
@@ -302,6 +310,8 @@ class NewsEngine:
             warnings=tuple(warnings),
             error=NewsRunProblem() if status == "failed" else None,
         )
+        if self.repository is not None:
+            await self.repository.save(result)
         self.runs.put(run_id, result)
         self.latest_id = run_id
         return result

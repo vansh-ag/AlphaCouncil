@@ -25,6 +25,7 @@ htmlcov/
 *.db-*
 *.sqlite-*
 *.sqlite3-*
+/data/backups/
 
 # Frontend
 node_modules/

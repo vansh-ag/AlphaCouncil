@@ -11,7 +11,7 @@ Each phase requires explicit approval. Acceptance criteria describe the minimum 
 | 4. Financial analytics | Fundamentals, sector-aware ratios, indicators, daily risk and manual stock profiles | Deterministic outputs match reference cases and explicitly handle missing data, adjustments and point-in-time controls. |
 | 5. LLM providers and agents | OpenAI and Gemini adapters, Bull and Bear analyses, runtime model choice | Each provider can be configured independently, account model capabilities are verified before use, and both agents use the same evidence. |
 | 6. Council workflow | Bounded asynchronous debate, rebuttals, neutral Judge and evidence-grounded signals | Bound rounds and cost, test position revisions, citations and abstention, and surface invalidation conditions. |
-| 7. Backend and persistence | Research APIs, SQLite with migrations, history and progress streaming | Retrieve complete saved runs and safely handle resumed, interrupted or failed operations. |
+| 7. Backend and persistence | SQLite with migrations, durable jobs, retained evidence and run history, SSE and usage accounting | Retrieve complete saved runs after restart, replay progress, and preserve cancelled or interrupted work without replaying uncertain requests. |
 | 8. Research terminal | Responsive Next.js dashboard, charts, controls, citations and history | Verify both research flows, provider selection and loading, empty, stale and error states. |
 | 9. Evaluation and deployment | Point-in-time evaluations, provider comparison, security review and deployment packaging | Measure performance with reproducible cohorts, review data rights and access, and verify deployment before rollout. |
 
@@ -37,4 +37,8 @@ The Gemini and OpenAI adapters, immutable evidence, grounding and independently 
 
 ## Phase 6 handover
 
-The local council extends Phase 5 with validated round barriers, revision history, a neutral Judge and deterministic abstention. See the [engine guide](debate_engine.md) and [verification record](progress.md). Phase 7 requires separate approval for SQLite persistence, migrations, retained run history and progress streaming.
+The local council extends Phase 5 with validated round barriers, revision history, a neutral Judge and deterministic abstention. See the [engine guide](debate_engine.md) and [verification record](progress.md).
+
+## Phase 7 handover
+
+The backend adds persistent retained results, immutable evidence, background research, SSE and indexed history. Phase 8 requires approval for a loopback Next.js research terminal with security search, research submission, streamed progress, citations, history, and budget and usage views. [API lifecycle](background_jobs.md)

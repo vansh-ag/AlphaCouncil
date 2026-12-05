@@ -46,6 +46,8 @@ class EvidenceSufficiency(Frozen):
 
 
 class EvidenceSnapshot(Frozen):
+    horizon: Horizon | None = None
+    symbols: tuple[str, ...] = ()
     snapshot_id: str
     content_hash: str
     security_id: str

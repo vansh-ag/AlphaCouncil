@@ -160,6 +160,7 @@ def harness(monkeypatch):
             ) as local,
         ):
             engine = host.app.state.research_engine
+            engine.audit_required = False
             monkeypatch.setattr(engine.analytics, "profile", host.profile)
             engine.adapters["gemini"].client = upstream
             engine.adapters["openai"].client = upstream
@@ -172,7 +173,14 @@ def harness(monkeypatch):
 async def test_research_routes_independence_coalescing_and_cache(harness):
     async with harness() as (host, client):
         assert Ledger.from_settings(host.settings, None).max_attempts == 3
-        assert len([p for p in host.app.openapi()["paths"] if "/council/" not in p]) == 33
+        paths = host.app.openapi()["paths"]
+        legacy = [
+            p
+            for p in paths
+            if not p.startswith(("/api/v1/council/", "/api/v1/jobs", "/api/v1/usage/"))
+            and p != "/api/v1/research/history"
+        ]
+        assert len(legacy) == 33
         assert (await client.get(f"{ROOT}/health")).status_code == 200
         assert (await client.get(f"{ROOT}/research/latest")).status_code == 404
         providers = (await client.get(f"{ROOT}/llm/providers")).json()

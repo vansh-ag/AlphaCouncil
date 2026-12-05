@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 from pydantic import ValidationError
 
 from backend.council import budget, debate, prompts
+from backend.jobs.context import job_context, run_context
 from backend.llm.budget import Ledger
 from backend.llm.providers import RETRYABLE
 from backend.llm.registry import (
@@ -83,7 +84,9 @@ class CouncilEngine:
         self.runs: TTLCache[UUID, CouncilRun] = TTLCache(32, ttl)
         self.cache: TTLCache[str, UUID] = TTLCache(32, ttl)
         self.recent: list[UUID] = []
-        self.active: tuple[CouncilRequest, asyncio.Task[CouncilRun]] | None = None
+        self.active: tuple[tuple[str | None, CouncilRequest], asyncio.Task[CouncilRun]] | None = (
+            None
+        )
         self.next_refresh = 0.0
         self.semaphore = asyncio.Semaphore(self.s.council_max_concurrent_requests)
 
@@ -131,14 +134,22 @@ class CouncilEngine:
                 return run
         raise ResearchError("run_not_found")
 
+    async def retained(self, run_id: UUID | None = None, **filters) -> CouncilRun:
+        if self.research.repository is not None:
+            run = await self.research.repository.get(CouncilRun, run_id, **filters)
+            if run is not None:
+                return run
+        return self.get(run_id) if run_id else self.latest(**filters)
+
     async def run(self, request: CouncilRequest) -> CouncilRun:
+        key = (job_context.get(), request)
         if self.active and not self.active[1].done():
-            if request != self.active[0]:
+            if key != self.active[0]:
                 raise ResearchError("research_busy")
             result = await asyncio.shield(self.active[1])
             return result.model_copy(update={"cache_status": "coalesced"})
         task = asyncio.create_task(self._run(request))
-        self.active = request, task
+        self.active = key, task
         try:
             return await task
         finally:
@@ -158,8 +169,8 @@ class CouncilEngine:
         if request.research_run_id is None:
             snapshot, body = await research.preview(request.research_request(), started)
             return snapshot, body, None
-        run = research.get(request.research_run_id)
-        snapshot = research.snapshot(run.snapshot_id)
+        run = await research.retained(request.research_run_id)
+        snapshot = await research.retained_snapshot(run.snapshot_id)
         listing_keys = {
             k for i in snapshot.items if i.original_id == "security" for k in i.limitations
         }
@@ -196,17 +207,20 @@ class CouncilEngine:
 
     async def _run(self, request: CouncilRequest) -> CouncilRun:
         j = Journal(self.now)
+        run_context.set(j.run_id)
         rounds = self.rounds(request)
         provider, model = self.research.settings_for(request.research_request())
         ledger = budget.limits(self.s)
         deadline = monotonic() + budget.run_timeout(self.s)
         j.enter("VALIDATING_EVIDENCE")
+        await self.research.progress("EVIDENCE_PREPARATION_STARTED", "EVIDENCE")
         try:
             async with asyncio.timeout(max(0, deadline - monotonic())):
                 snap, body, openings = await self.prepare(request, provider, model, j.start)
         except TimeoutError:
             raise ResearchError("research_timeout") from None
         caps = MODELS.get((provider, model))
+        await self.research.progress("EVIDENCE_READY", "EVIDENCE", snapshot=snap)
         key = None
         reason = None
         try:
@@ -228,6 +242,7 @@ class CouncilEngine:
                 raise ResearchError("model_required")
             if not self.s.llm_enable_live_inference:
                 raise ResearchError("live_inference_disabled")
+            self.research.require_inference_database()
             prior = (
                 Transcript(
                     openings=openings,
@@ -273,7 +288,7 @@ class CouncilEngine:
                 access = await self.research.check_model(provider, model)
             debate.require(access == "listed", access)
             debate.require(
-                self.research.reservations.reserve(ledger, self.now().date(), total, cost, count),
+                await self.research.reserve(ledger, self.now().date(), total, cost, count),
                 "workflow_budget_exhausted",
             )
             j.validation.append("evidence_and_workflow_budget_accepted")
@@ -288,6 +303,7 @@ class CouncilEngine:
                 if stage not in slots and stage != "OPENING_ANALYSES":
                     continue
                 j.enter(stage)
+                await self.research.progress("STAGE_STARTED", stage)
                 context_id = digest(f"{j.run_id}/{snap.content_hash}/{stage}")
                 if stage == "OPENING_ANALYSES" and openings:
                     results = openings
@@ -309,7 +325,20 @@ class CouncilEngine:
                         deadline,
                     )
                 j.enter(validation)
-                self._validate(j, stage, results, snap, request.horizon, context_id)
+                accepted = False
+                try:
+                    self._validate(j, stage, results, snap, request.horizon, context_id)
+                    accepted = True
+                finally:
+                    await self.research.progress(
+                        "STAGE_VALIDATED" if accepted else "STAGE_REJECTED",
+                        validation,
+                        partial={
+                            "transcript": j.transcript.model_dump(mode="json"),
+                            "validation": j.validation,
+                            "judge": j.judge.model_dump(mode="json") if j.judge else None,
+                        },
+                    )
             reason = None if j.judge.signal != "INSUFFICIENT_EVIDENCE" else "judge_abstained"
             j.enter("ABSTAINED" if reason else "COMPLETED")
         except (debate.Withhold, TimeoutError) as error:
@@ -378,6 +407,9 @@ class CouncilEngine:
                     ),
                     prompt_version=prompts.VERSION,
                 )
+                if self.research.repository is not None:
+                    await self.research.repository.save(run, snap, job_id=job_context.get())
+                await self.research.progress("RESULT_PERSISTED", "RESULT", result_id=run.run_id)
                 self.runs.put(run.run_id, run)
                 self.recent = [*self.recent[-31:], run.run_id]
                 if key and j.judge:
@@ -441,7 +473,7 @@ class CouncilEngine:
         for attempt in (1, 2):
             async with self.semaphore:
                 response, delay = await self.research._attempt(
-                    provider, req, attempt, purpose, schema
+                    provider, req, attempt, purpose, schema, stage=stage, participant=role
                 )
             if response is None:
                 raise debate.Withhold("council_timeout")
@@ -496,7 +528,7 @@ class CouncilEngine:
             cost = price_request(
                 MODELS[provider, req.model].pricing, slot.input_limit, slot.output_limit
             )
-            if not self.research.reservations.reserve(
+            if not await self.research.reserve(
                 ledger, self.now().date(), slot.input_limit + slot.output_limit, cost
             ):
                 raise debate.Withhold(f"{error}_followup_budget_exhausted")

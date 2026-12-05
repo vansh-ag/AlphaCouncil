@@ -82,6 +82,7 @@ class ImpactEngine:
     ) -> None:
         self.master = master
         self.settings = settings
+        self.repository = None
         self.clock = clock
         self.store = store or UniverseStore(
             PROJECT_ROOT / settings.impact_universe_cache_dir,
@@ -130,6 +131,13 @@ class ImpactEngine:
         if result is None:
             raise ImpactError("impact_run_not_found")
         return result
+
+    async def retained(self, run_id: UUID | None = None) -> ImpactMappingRun:
+        if self.repository is not None:
+            result = await self.repository.get(ImpactMappingRun, run_id)
+            if result is not None:
+                return result
+        return self.get(run_id)
 
     def taxonomy(self) -> SectorTaxonomy:
         return SectorTaxonomy(
@@ -224,6 +232,8 @@ class ImpactEngine:
             result = await asyncio.to_thread(
                 self._map, request, news, now, snapshot, universe_status, catalog, warnings
             )
+            if self.repository is not None:
+                await self.repository.save(result)
             self.latest_id = result.run_id
             self.runs.put(result.run_id, result)
             return result
