@@ -13,6 +13,8 @@ Model support was reviewed on 3 December 2026. A documented model can be unavail
 
 Set `GOOGLE_API_KEY` or `OPENAI_API_KEY` in the ignored local dotenv. `DEFAULT_LLM_PROVIDER=gemini` selects the provider when the request omits it. The model must be selected explicitly or through that provider's optional `GEMINI_DEFAULT_MODEL` or `OPENAI_DEFAULT_MODEL`. Each must match the allowlist. The application starts without credentials and provider/allowlist routes require no outbound calls.
 
+The repository supports `GEMINI_DEFAULT_MODEL=gemini-3.5-flash-lite` and `OPENAI_DEFAULT_MODEL=gpt-5.4-mini`. The local setup's older Gemini model ID fails allowlist validation. `check_apis.py`, `check_llm_models.py`, `/api/v1/council/config` and the council dry run report supported selections or the required configuration variable. They distinguish local configuration from account model access. Choosing an unsupported model returns an error for the selected provider.
+
 Live inference requires `LLM_ENABLE_LIVE_INFERENCE=true` and an explicit research POST or CLI `--live` action. Both roles use the same requested model and provider. Generation never falls back to another provider or model. The legacy `ALLOW_PAID_FALLBACK` setting confers no inference authorization. A provider can resolve a requested alias to a dated revision of the same model family. A different family fails validation.
 
 ```powershell

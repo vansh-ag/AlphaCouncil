@@ -182,6 +182,7 @@ class InstrumentMaster:
         self.refresh_seconds = refresh_seconds
         self._catalog: Catalog | None = None
         self._loaded = False
+        self.cache_only = False
         self._lock = asyncio.Lock()
         self._retry_at = 0.0
         self._failure: MarketDataError | None = None
@@ -193,6 +194,14 @@ class InstrumentMaster:
                 self._loaded = True
             current = self._catalog
             now = datetime.now(IST)
+            if self.cache_only:
+                if current is None:
+                    raise MarketDataError("instrument_not_found")
+                stale = (now - current.master.downloaded_at).total_seconds() >= self.refresh_seconds
+                return Catalog(
+                    current.master.model_copy(update={"stale": current.master.stale or stale}),
+                    current.by_key,
+                )
             if not force and current is not None:
                 if (now - current.master.downloaded_at).total_seconds() < self.refresh_seconds:
                     return current

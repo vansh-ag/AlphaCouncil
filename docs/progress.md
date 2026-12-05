@@ -1,5 +1,55 @@
 # AlphaCouncil handover
 
+## Phase 6.1 stabilization
+
+On 5 December 2026, both final suites passed 214 tests with 94% backend statement coverage. Mocked council runs completed with 3, 5 and 7 generations. Zero and one round used the corrected defaults. Two rounds used a 60,000-token council limit and otherwise default budget settings. The mocked Uvicorn smoke test returned HTTP 200 on all 38 routes on port 8765 and confirmed the server shut down. Locked sync, Python 3.11.9, Ruff lint and format, offline readiness, CLI help and Git whitespace checks passed. See the Phase 6 commands below. The targeted credential scan found no matches in the milestone files.
+
+Phase 5 defaults were applied as shared ceilings and blocked the council's five initial generations. Its token, cost and context limits also constrained the later transcript. Phase 6.1 gives independent research its original defaults and uses explicit shared settings as overrides for both workflows. The council's defaults are eight attempts, 40,000 tokens, USD 0.10 and a 240-second run timeout. Generation keeps the 45-second request timeout and shared concurrency limit of two. All first attempts, including the Judge, reserve capacity before dispatch. The default repair setting is disabled. [Budget hierarchy](token_cost_management.md)
+
+Offline readiness and the council API now show supported model IDs and the exact configuration variable. The preserved local dotenv selects an unsupported Gemini model. Set `GEMINI_DEFAULT_MODEL=gemini-3.5-flash-lite` to select the registry entry. App configuration does not verify account access. The TCS dry run used a cached catalog downloaded on 2 December 2026 at 17:49 IST, beyond its 24-hour freshness limit. With the supported model selected explicitly, preflight estimated USD 0.02344 in reserved capacity for the one-round preview. The evidence and credential blockers still apply. Gemini, OpenAI, Upstox and Tavily credentials were absent. Connectivity and inference were **NOT RUN**, and paid calls were zero.
+
+## Phase 6 council
+
+Offline acceptance passed on 5 December 2026. Both final Pytest runs passed **210 tests** (183 baseline and 27 new). Backend statement coverage was **94%** with 372 of 6,296 statements unexecuted. The mocked Uvicorn smoke test exercised all **38 routes** over loopback on port 8765, received HTTP 200 from each, and verified the listener closed. Locked sync, Python 3.11.9, Ruff lint and format checks, offline readiness, CLI help and Git whitespace checks passed. Paid calls were zero.
+
+The approved change builds on milestone `5fce8c7e35cbb8b2a08b029487875cad2125278f`. The clean offline baseline passed all 183 tests. New synthetic cases exercise both agents and the Judge with a fixed analysis clock, the actual Gemini REST adapter and a mocked HTTP transport. Phase 5 adapter tests continue to exercise both providers.
+
+Fresh zero-, one- and two-round runs made exactly 3, 5 and 7 mocked generation calls. In the two-round fixture, Bull revised its challenged claim, Bear conceded, and the Judge returned the synthetic HOLD example documented in the [Judge guide](council_judge.md). The fixture reported 2,044 tokens including 84 thinking tokens. No billed amount was returned. Separate cases exercised BUY, SELL, explicit abstention, failed peers, invalid references, timeout, cancellation, shared budgets and cached results.
+
+The TCS dry-runs resolved `NSE_EQ|INE467B01029` from the local catalog and reported invalid or stale evidence. Gemini was unconfigured, its existing default model was outside the registry, and the existing global attempt ceiling could not fund either planned workflow. Upstox, Tavily, OpenAI and Gemini credentials were absent. Live connectivity and live inference were **NOT RUN**. No dependencies were added and the private dotenv was preserved.
+
+### Changed files
+
+| Area | Files |
+| --- | --- |
+| New implementation | `backend/council/{service,budget,debate,prompts}.py`, `backend/schemas/council.py`, `backend/api/council.py`, `scripts/run_council.py` |
+| Existing integration points | `backend/{main,config}.py`, `backend/api/research.py`, `backend/schemas/research.py`, `backend/research/{evidence,grounding,prompts,service}.py`, `backend/market_data/instruments.py` |
+| Tests | New `tests/unit/test_council_policy.py` and `tests/integration/test_council_api.py`. Existing analytics and research route-count tests still assert their original subsets. |
+| Configuration and guides | `.env.example`, `README.md`, new `docs/{debate_engine,council_judge,council_decision_policy}.md`, updated architecture, grounding, cost, decisions, roadmap and progress documents. |
+
+### Verification commands
+
+```powershell
+$env:UV_CACHE_DIR = '.uv-cache'
+uv sync --locked
+uv run python --version
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest -q
+uv run pytest --cov=backend --cov-report=term-missing
+uv run python scripts/check_apis.py
+uv run python scripts/run_council.py --help
+uv run python scripts/run_council.py --symbol TCS --provider gemini --rounds 1 --dry-run
+uv run python scripts/run_council.py --symbol TCS --provider gemini --rounds 2 --dry-run
+$env:COUNCIL_SMOKE_PORT = '8765'
+uv run pytest -q tests/integration/test_council_api.py::test_mocked_uvicorn_routes
+Remove-Item Env:COUNCIL_SMOKE_PORT
+git check-ignore -- .env .venv/pyvenv.cfg
+git ls-files -- .env.example uv.lock
+git diff --check
+git status
+```
+
 ## Phase 0–5 milestone verification
 
 - On 4 December 2026, two analytics integration tests failed because their API used a fixed 3 December timestamp while the analytics, market-data and retained impact paths still read the system clock. The analytics service consequently treated the fixture as historical and excluded its undated sector classification.
@@ -85,4 +135,4 @@ The Uvicorn smoke harness used an in-process server with mocked upstream traffic
 
 ## Next approval gate
 
-Phase 6 requires approval. Proposed work covers bounded debate and a neutral Judge with evidence citations and abstention. See the [roadmap](roadmap.md).
+Phase 7 requires approval. Proposed work covers SQLite persistence and migrations, research history and progress streaming for interrupted or completed runs. See the [roadmap](roadmap.md).

@@ -2,7 +2,13 @@
 
 from decimal import Decimal
 
-from backend.schemas.llm import CostEstimate, ModelCapabilities, ModelPricing, TokenUsage
+from backend.schemas.llm import (
+    CostEstimate,
+    LLMProvider,
+    ModelCapabilities,
+    ModelPricing,
+    TokenUsage,
+)
 
 MILLION = Decimal(1_000_000)
 MODELS = {
@@ -37,6 +43,30 @@ MODELS = {
         ),
     ),
 }
+
+
+def supported_models(provider: LLMProvider) -> tuple[str, ...]:
+    return tuple(
+        model
+        for (name, model), caps in MODELS.items()
+        if name == provider
+        and caps.structured_output
+        and caps.strict_budget_compatible
+        and caps.pricing is not None
+    )
+
+
+def model_variable(provider: LLMProvider) -> str:
+    return f"{provider.upper()}_DEFAULT_MODEL"
+
+
+def model_configuration(provider: LLMProvider, configured: str) -> tuple[str | None, str | None]:
+    allowed = supported_models(provider)
+    if configured in allowed:
+        return configured, None
+    choices = ", ".join(allowed) or "none"
+    issue = f"Set {model_variable(provider)} or select a supported {provider} model: {choices}."
+    return None, issue
 
 
 def estimate_input_tokens(*parts: str) -> int:

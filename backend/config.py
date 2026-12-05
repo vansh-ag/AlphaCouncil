@@ -59,19 +59,31 @@ class Settings(BaseSettings):
     default_llm_provider: Literal["openai", "gemini"] = "gemini"
     allow_paid_fallback: bool = False
     llm_enable_live_inference: bool = False
-    llm_max_input_tokens_per_agent: int = Field(default=4000, ge=1000, le=16000)
+    llm_max_input_tokens_per_agent: int | None = Field(default=None, ge=1000, le=16000)
     llm_max_output_tokens_per_agent: int = Field(default=1200, ge=256, le=4000)
-    llm_max_total_tokens_per_run: int = Field(default=12000, ge=512, le=100000)
-    llm_max_inference_attempts_per_run: int = Field(default=3, ge=2, le=4)
+    llm_max_total_tokens_per_run: int | None = Field(default=None, ge=512, le=100000)
+    llm_max_inference_attempts_per_run: int | None = Field(default=None, ge=2, le=8)
     llm_max_concurrent_requests: int = Field(default=2, ge=1, le=4)
     llm_request_timeout_seconds: float = Field(default=45, ge=1, le=90)
-    llm_run_timeout_seconds: float = Field(default=120, ge=2, le=180)
-    llm_max_cost_per_run_usd: Decimal = Field(
-        default=Decimal("0.05"), gt=0, le=10, allow_inf_nan=False
-    )
+    llm_run_timeout_seconds: float | None = Field(default=None, ge=2, le=300)
+    llm_max_cost_per_run_usd: Decimal | None = Field(default=None, gt=0, le=10, allow_inf_nan=False)
     llm_daily_budget_usd: Decimal | None = Field(default=None, gt=0, le=100, allow_inf_nan=False)
     llm_enable_output_repair: bool = False
     llm_cache_ttl_seconds: int = Field(default=900, ge=1, le=3600)
+
+    council_default_debate_rounds: int = Field(default=1, ge=0, le=2)
+    council_max_debate_rounds: int = Field(default=2, ge=0, le=2)
+    council_max_challenges_per_agent: int = Field(default=3, ge=1, le=3)
+    council_max_opening_output_tokens: int = Field(default=1200, ge=256, le=4000)
+    council_max_debate_output_tokens: int = Field(default=800, ge=128, le=4000)
+    council_max_judge_output_tokens: int = Field(default=1200, ge=256, le=4000)
+    council_max_total_tokens_per_run: int = Field(default=40000, ge=512, le=100000)
+    council_max_inference_attempts_per_run: int = Field(default=8, ge=1, le=8)
+    council_max_cost_per_run_usd: Decimal = Field(default=Decimal("0.10"), gt=0, le=10)
+    council_max_concurrent_requests: int = Field(default=2, ge=1, le=2)
+    council_run_timeout_seconds: float = Field(default=240, ge=1, le=300)
+    council_enable_output_repair: bool = False
+    council_cache_ttl_seconds: int = Field(default=900, ge=1, le=3600)
 
     news_lookback_hours: int = Field(default=24, ge=1, le=24)
     top_news_count: Literal[5, 10] = 10

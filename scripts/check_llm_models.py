@@ -32,8 +32,11 @@ async def check(args):
                     check_status = "NOT RUN"
                 results.append(
                     {
-                        "model": engine.models(provider.provider)[0].model_dump(mode="json"),
+                        "model": model.model_dump(mode="json"),
                         "configuration": "configured" if provider.configured else "unconfigured",
+                        "default_provider": provider.default,
+                        "default_model": provider.default_model,
+                        "model_configuration_issue": provider.model_configuration_issue,
                         "model_lookup": check_status,
                         "live_inference": "NOT RUN",
                     }

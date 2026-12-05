@@ -10,7 +10,7 @@ Each phase requires explicit approval. Acceptance criteria describe the minimum 
 | 3. Stock and sector impact | Configurable universe and mappings from events to directly or indirectly affected entities | Evidence supports each mapped entity and uncertain associations stay explicit. |
 | 4. Financial analytics | Fundamentals, sector-aware ratios, indicators, daily risk and manual stock profiles | Deterministic outputs match reference cases and explicitly handle missing data, adjustments and point-in-time controls. |
 | 5. LLM providers and agents | OpenAI and Gemini adapters, Bull and Bear analyses, runtime model choice | Each provider can be configured independently, account model capabilities are verified before use, and both agents use the same evidence. |
-| 6. Council workflow | LangGraph rounds and rebuttals, neutral Judge and evidence-grounded signals | Bound rounds and cost, test position revisions, citations and abstention, and surface invalidation conditions. |
+| 6. Council workflow | Bounded asynchronous debate, rebuttals, neutral Judge and evidence-grounded signals | Bound rounds and cost, test position revisions, citations and abstention, and surface invalidation conditions. |
 | 7. Backend and persistence | Research APIs, SQLite with migrations, history and progress streaming | Retrieve complete saved runs and safely handle resumed, interrupted or failed operations. |
 | 8. Research terminal | Responsive Next.js dashboard, charts, controls, citations and history | Verify both research flows, provider selection and loading, empty, stale and error states. |
 | 9. Evaluation and deployment | Point-in-time evaluations, provider comparison, security review and deployment packaging | Measure performance with reproducible cohorts, review data rights and access, and verify deployment before rollout. |
@@ -35,6 +35,6 @@ Deterministic analytics and the permissioned local import workflow are complete 
 
 The Gemini and OpenAI adapters, immutable evidence, grounding and independently validated Bull and Bear analyses are complete offline. Authenticated access and inference remain unverified. See [providers](llm_providers.md) and [progress](progress.md).
 
-## Proposed Phase 6 scope
+## Phase 6 handover
 
-With approval, add bounded evidence-grounded debate and rebuttal, followed by an independently validated neutral Judge and explicit abstention. Preserve evidence IDs and enforce the shared token and cost limits across the workflow.
+The local council extends Phase 5 with validated round barriers, revision history, a neutral Judge and deterministic abstention. See the [engine guide](debate_engine.md) and [verification record](progress.md). Phase 7 requires separate approval for SQLite persistence, migrations, retained run history and progress streaming.

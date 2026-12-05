@@ -77,7 +77,9 @@ async def test_non_api_success_does_not_mark_connected(respx_mock):
 
 
 def test_cli_defaults_to_configuration_only(monkeypatch, capsys, respx_mock):
-    settings = Settings(_env_file=None, google_api_key="test-secret")
+    settings = Settings(
+        _env_file=None, google_api_key="test-secret", gemini_default_model="private-invalid-model"
+    )
     monkeypatch.setattr("scripts.check_apis.Settings", lambda: settings)
     monkeypatch.setattr("sys.argv", ["check_apis.py"])
     assert main() == 0
@@ -86,4 +88,7 @@ def test_cli_defaults_to_configuration_only(monkeypatch, capsys, respx_mock):
     assert "gemini: Configured | Not tested" in output
     assert "openai: Not configured | Not tested | Missing credentials" in output
     assert "test-secret" not in output
+    assert "private-invalid-model" not in output
+    assert "unsupported default" in output and "GEMINI_DEFAULT_MODEL" in output
+    assert "gemini-3.5-flash-lite" in output
     assert len(respx_mock.calls) == 0

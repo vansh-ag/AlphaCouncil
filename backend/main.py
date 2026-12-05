@@ -14,11 +14,13 @@ from pydantic import BaseModel
 from backend import __version__
 from backend.analytics.service import AnalyticsEngine
 from backend.api.analytics import router as analytics_router
+from backend.api.council import router as council_router
 from backend.api.impact import router as impact_router
 from backend.api.market import market_error_payload, router
 from backend.api.news import router as news_router
 from backend.api.research import router as research_router
 from backend.config import Settings
+from backend.council.service import CouncilEngine
 from backend.impact_engine.pipeline import ImpactEngine, ImpactError
 from backend.market_data.base import MarketDataError
 from backend.market_data.service import MarketService
@@ -68,9 +70,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 client,
                 settings,
             )
+            application.state.council_engine = CouncilEngine(application.state.research_engine)
             try:
                 yield
             finally:
+                await application.state.council_engine.close()
                 await application.state.research_engine.close()
 
     app = FastAPI(title=settings.app_name, version=__version__, lifespan=lifespan)
@@ -79,6 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(impact_router)
     app.include_router(analytics_router)
     app.include_router(research_router)
+    app.include_router(council_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -105,7 +110,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await handle_news_error(request, NewsError("invalid_request"))
         if request.url.path.startswith("/api/v1/impact/"):
             return await handle_impact_error(request, ImpactError("invalid_request"))
-        if request.url.path.startswith(("/api/v1/llm/", "/api/v1/research/")):
+        if request.url.path.startswith(("/api/v1/llm/", "/api/v1/research/", "/api/v1/council/")):
             return await handle_research_error(request, ResearchError("invalid_request"))
         return await request_validation_exception_handler(request, error)
 

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -10,6 +11,7 @@ import pytest
 from pydantic import SecretStr
 
 from backend.config import Settings
+from backend.llm.budget import Ledger
 from backend.main import create_app
 from backend.market_data.base import MarketDataError
 from backend.schemas.analytics import Profile
@@ -139,6 +141,13 @@ class Harness:
 def harness(monkeypatch):
     from contextlib import asynccontextmanager
 
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.fromisoformat("2026-12-03T00:00:00+05:30").astimezone(tz)
+
+    monkeypatch.setattr("backend.research.service.datetime", Clock)
+
     @asynccontextmanager
     async def opened(**options):
         host = Harness(**options)
@@ -162,7 +171,8 @@ def harness(monkeypatch):
 @pytest.mark.asyncio
 async def test_research_routes_independence_coalescing_and_cache(harness):
     async with harness() as (host, client):
-        assert len(host.app.openapi()["paths"]) == 33
+        assert Ledger.from_settings(host.settings, None).max_attempts == 3
+        assert len([p for p in host.app.openapi()["paths"] if "/council/" not in p]) == 33
         assert (await client.get(f"{ROOT}/health")).status_code == 200
         assert (await client.get(f"{ROOT}/research/latest")).status_code == 404
         providers = (await client.get(f"{ROOT}/llm/providers")).json()

@@ -6,7 +6,7 @@ AlphaCouncil is a local research and decision-support application for NSE and BS
 
 - Market Intelligence ranks unique events from a rolling 24-hour window and maps retained news evidence to listed issuers and sector hypotheses. Indirect stock discovery uses a permissioned Nifty 500 snapshot when available.
 - Stock Research will offer company and symbol search, timestamped quotes, historical candlesticks, fundamentals, technical indicators, quantitative risk metrics and stock-specific news.
-- Independent Bull and Bear agents will receive the same evidence and exchange bounded rebuttals. A neutral Council Judge will produce a cited research signal, including INSUFFICIENT_EVIDENCE when warranted. Completed runs will be available in research history.
+- Independent Bull and Bear agents receive the same evidence and can challenge, revise or concede claims. A neutral Judge produces a cited research signal subject to deterministic eligibility. The local service retains recent runs in memory.
 - Users will choose OpenAI or Google Gemini by provider and model at runtime. Later modes will support per-agent selection and same-evidence model comparison.
 
 The backend uses Python 3.11.9, uv, FastAPI, Uvicorn, Pydantic Settings, python-dotenv and HTTPX. Quality checks use Ruff, Pytest, pytest-asyncio, pytest-cov and respx. Upstox Analytics backs market data. News uses Google News RSS, approved publisher and official feeds, and GDELT DOC. See the [phase roadmap](docs/roadmap.md).
@@ -122,6 +122,16 @@ uv run python scripts/run_research.py 'NSE_EQ|INE467B01029'
 ```
 
 See [providers and setup](docs/llm_providers.md), [research routes](docs/agent_design.md), [evidence grounding](docs/evidence_grounding.md), and [token and cost controls](docs/token_cost_management.md).
+
+## Council research
+
+Phase 6 adds a local council with independent openings, up to two debate rounds and a neutral Judge. Five council routes expose the bounded workflow, retained transcript and effective limits. The default one-round workflow has capacity for five initial generations. The council uses up to eight attempts, 40,000 estimated tokens and USD 0.10 by default. Explicit shared budget settings can reduce this capacity. [Budget hierarchy](docs/token_cost_management.md)
+
+```powershell
+uv run python scripts/run_council.py --symbol TCS --provider gemini --rounds 1 --dry-run
+```
+
+The preview uses local evidence and reports blockers without calling a provider. See the [council API and CLI](docs/debate_engine.md), [Judge contract](docs/council_judge.md) and [decision policy](docs/council_decision_policy.md).
 
 ## Run checks
 

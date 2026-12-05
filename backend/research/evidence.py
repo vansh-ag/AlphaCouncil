@@ -249,6 +249,22 @@ def pack(profile: Profile) -> tuple[list[EvidenceItem], EvidenceSufficiency]:
     )
     notes.append(adjustment)
     notes.extend(summary_limits)
+    quote = profile.quote
+    current_quote = bool(
+        quote
+        and quote.instrument_key in {row.instrument_key for row in profile.listings}
+        and quote.currency == "INR"
+        and quote.last_price
+        and quote.last_price > 0
+        and quote.exchange_timestamp
+        and quote.exchange_timestamp <= as_of
+        and quote.freshness in {"fresh", "last_available_market_close"}
+        and not quote.stale_if_error
+    )
+    if current_quote:
+        notes.insert(
+            0, f"Verified local quote: {quote.freshness} at {quote.exchange_timestamp.isoformat()}."
+        )
     add(
         "metadata",
         "data_quality",
@@ -257,7 +273,14 @@ def pack(profile: Profile) -> tuple[list[EvidenceItem], EvidenceSufficiency]:
         quality="limitation",
         limitations=tuple(notes),
     )
-    return items, EvidenceSufficiency(status=status, scopes=tuple(scopes), limitations=tuple(notes))
+    return items, EvidenceSufficiency(
+        status=status,
+        scopes=tuple(scopes),
+        limitations=tuple(notes),
+        current_quote_verified=current_quote,
+        verified_quote_at=quote.exchange_timestamp if current_quote else None,
+        strict_risk_verified=risk_ok and profile.risk.prices.adjustment != "unknown",
+    )
 
 
 def wire_items(items: tuple[EvidenceItem, ...], references: dict[str, int]) -> list:

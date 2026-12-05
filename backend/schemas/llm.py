@@ -40,6 +40,8 @@ class ModelCapabilities(Frozen):
 
 
 class ProviderInfo(Frozen):
+    supported_models: tuple[str, ...] = ()
+    model_configuration_issue: str | None = None
     provider: LLMProvider
     configured: bool
     default: bool

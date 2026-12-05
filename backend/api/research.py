@@ -64,6 +64,10 @@ async def latest(service: Service) -> ResearchRun:
 @router.get("/research/evidence/{snapshot_id}")
 async def evidence(
     service: Service,
+    request: Request,
     snapshot_id: Annotated[str, Path(pattern=r"^[a-f0-9]{64}$")],
 ) -> EvidenceSnapshot:
-    return service.snapshot(snapshot_id)
+    try:
+        return service.snapshot(snapshot_id)
+    except ResearchError:
+        return request.app.state.council_engine.snapshot(snapshot_id)

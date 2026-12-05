@@ -18,8 +18,10 @@ from backend.llm.registry import (
     MODELS,
     estimate_cost,
     estimate_input_tokens,
+    model_configuration,
     price_request,
     sum_usage,
+    supported_models,
 )
 from backend.market_data.base import IST, MarketDataError
 from backend.market_data.cache import TTLCache
@@ -53,6 +55,8 @@ from backend.schemas.research import (
 )
 
 ERRORS = {
+    "refresh_rate_limited": (429, "Council refresh requests are limited to one every five seconds"),
+    "incompatible_research_run": (409, "Retained openings are incompatible with this council"),
     "invalid_request": (422, "Invalid research request"),
     "access_denied": (403, "Research endpoints require local access"),
     "provider_not_configured": (503, "The selected LLM provider is missing credentials"),
@@ -71,13 +75,15 @@ ROLES: tuple[Role, ...] = ("bull", "bear")
 
 
 class ResearchError(Exception):
-    def __init__(self, code: str):
+    def __init__(self, code: str, detail: str | None = None):
         self.code = code
         self.status, self.message = ERRORS[code]
+        if detail:
+            self.message = detail
         super().__init__(self.message)
 
 
-def decode_analysis(output: str) -> AgentAnalysis:
+def decode_object(output: str):
     def unique(pairs):
         result = {}
         for key, value in pairs:
@@ -87,7 +93,11 @@ def decode_analysis(output: str) -> AgentAnalysis:
         return result
 
     # Validate the original JSON types. Avoid Pydantic coercion of numeric strings or booleans.
-    raw = json.loads(output, object_pairs_hook=unique)
+    return json.loads(output, object_pairs_hook=unique)
+
+
+def decode_analysis(output: str) -> AgentAnalysis:
+    raw = decode_object(output)
     if isinstance(raw, dict) and isinstance(raw.get("claims"), list):
         for item in raw["claims"]:
             if (
@@ -131,13 +141,12 @@ class ResearchEngine:
         )
         return any(key and key.get_secret_value() in text for key in keys)
 
-    def default_model(self, provider: LLMProvider) -> str | None:
-        name = (
+    def configured_model(self, provider: LLMProvider) -> str:
+        return (
             self.settings.gemini_default_model
             if provider == "gemini"
             else self.settings.openai_default_model
         )
-        return name if (provider, name) in MODELS else None
 
     def models(self, provider: LLMProvider) -> list[ModelCapabilities]:
         result = []
@@ -163,11 +172,14 @@ class ResearchEngine:
                 provider=name,
                 configured=adapter.key is not None,
                 default=name == self.settings.default_llm_provider,
-                default_model=self.default_model(name),
+                default_model=default_model,
+                supported_models=supported_models(name),
+                model_configuration_issue=issue,
                 availability=self.models(name)[0].account_status,
                 live_inference_enabled=self.settings.llm_enable_live_inference,
             )
             for name, adapter in self.adapters.items()
+            for default_model, issue in (model_configuration(name, self.configured_model(name)),)
         ]
 
     async def check_model(self, provider: LLMProvider, model: str) -> str:
@@ -206,14 +218,11 @@ class ResearchEngine:
 
     def settings_for(self, request: ResearchRequest):
         provider = request.provider or self.settings.default_llm_provider
-        configured_model = (
-            self.settings.gemini_default_model
-            if provider == "gemini"
-            else self.settings.openai_default_model
-        )
+        configured_model = self.configured_model(provider)
         model = request.model or configured_model or None
-        if model and (provider, model) not in MODELS:
-            raise ResearchError("model_not_allowed")
+        if model and model not in supported_models(provider):
+            _, issue = model_configuration(provider, model)
+            raise ResearchError("model_not_allowed", issue)
         return provider, model
 
     async def preview(self, request: ResearchRequest, started_at: datetime | None = None):
@@ -222,7 +231,7 @@ class ResearchEngine:
         if as_of > started_at or as_of.year < 1900:
             raise ResearchError("invalid_request")
         try:
-            async with asyncio.timeout(self.settings.llm_run_timeout_seconds):
+            async with asyncio.timeout(self.settings.llm_run_timeout_seconds or 120):
                 profile = await self.analytics.profile(
                     request.instrument_key,
                     as_of,
@@ -242,7 +251,7 @@ class ResearchEngine:
         if self.settings.llm_enable_output_repair:
             longest += REPAIR
         snapshot, body = evidence.build(
-            profile, self.settings.llm_max_input_tokens_per_agent, longest
+            profile, self.settings.llm_max_input_tokens_per_agent or 4000, longest
         )
         if self.has_credential(snapshot.model_dump_json()) or (body and self.has_credential(body)):
             raise ResearchError("unsafe_evidence")
@@ -294,7 +303,7 @@ class ResearchEngine:
 
     async def _run(self, request: ResearchRequest) -> ResearchRun:
         started_at = datetime.now(IST)
-        deadline = monotonic() + self.settings.llm_run_timeout_seconds
+        deadline = monotonic() + (self.settings.llm_run_timeout_seconds or 120)
         provider, model = self.settings_for(request)
         snapshot, body = await self.preview(request, started_at)
         ledger = Ledger.from_settings(self.settings, request.budget)
@@ -411,6 +420,8 @@ class ResearchEngine:
             )
         )
         run = ResearchRun(
+            news_run_id=request.news_run_id,
+            impact_run_id=request.impact_run_id,
             run_id=uuid4(),
             security_id=snapshot.security_id,
             provider=provider,
@@ -596,15 +607,17 @@ class ResearchEngine:
         )
 
     async def _attempt(
-        self, provider, request, number, purpose
+        self, provider, request, number, purpose, schema=None
     ) -> tuple[LLMResponse | None, float | None]:
+        schema = SCHEMA if schema is None else schema
+        schema_text = canonical(schema)
         started = monotonic()
         delay = None
         dispatched = False
         try:
             async with self.semaphore:
                 dispatched = True
-                response = await self.adapters[provider].generate(request, SCHEMA)
+                response = await self.adapters[provider].generate(request, schema)
             if self.has_credential(response.output or ""):
                 response = response.model_copy(update={"output": None, "error": "unsafe_response"})
             for field in ("actual_model", "request_id"):
@@ -615,7 +628,7 @@ class ResearchEngine:
                     "attempt": number,
                     "purpose": purpose,
                     "estimated_input_tokens": estimate_input_tokens(
-                        request.system, SCHEMA_TEXT, request.evidence
+                        request.system, schema_text, request.evidence
                     ),
                 }
             ), None
@@ -633,6 +646,6 @@ class ResearchEngine:
             purpose=purpose,
             latency_ms=int((monotonic() - started) * 1000),
             estimated_input_tokens=estimate_input_tokens(
-                request.system, SCHEMA_TEXT, request.evidence
+                request.system, schema_text, request.evidence
             ),
         ), delay

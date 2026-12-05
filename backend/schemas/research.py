@@ -37,6 +37,9 @@ class EvidenceItem(Frozen):
 
 
 class EvidenceSufficiency(Frozen):
+    current_quote_verified: bool = False
+    verified_quote_at: AwareDatetime | None = None
+    strict_risk_verified: bool = False
     status: Literal["sufficient", "partial", "insufficient", "invalid_or_stale"]
     scopes: tuple[Kind, ...]
     limitations: tuple[str, ...]
@@ -149,6 +152,8 @@ class ResearchDiagnostics(Frozen):
 
 
 class ResearchRun(Frozen):
+    news_run_id: UUID | None = None
+    impact_run_id: UUID | None = None
     run_id: UUID
     security_id: str
     provider: LLMProvider

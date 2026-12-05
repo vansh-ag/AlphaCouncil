@@ -254,7 +254,7 @@ async def test_imported_data_powers_all_analytics_routes(analytics_api, monkeypa
     original_paths = {
         path
         for path in app.openapi()["paths"]
-        if not path.startswith(("/api/v1/llm/", "/api/v1/research/"))
+        if not path.startswith(("/api/v1/llm/", "/api/v1/research/", "/api/v1/council/"))
     }
     assert len(original_paths) == 27
 

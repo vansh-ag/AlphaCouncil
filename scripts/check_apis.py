@@ -13,6 +13,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backend.config import Settings  # noqa: E402
+from backend.llm.registry import model_configuration, supported_models  # noqa: E402
 from backend.providers.readiness import check_providers  # noqa: E402
 
 
@@ -33,6 +34,20 @@ def main() -> int:
         configuration = "Configured" if status.configured else "Not configured"
         connectivity = status.connectivity.replace("_", " ").capitalize()
         print(f"{name}: {configuration} | {connectivity} | {status.detail}")
+    for provider, configured_model in (
+        ("gemini", settings.gemini_default_model),
+        ("openai", settings.openai_default_model),
+    ):
+        model, issue = model_configuration(provider, configured_model)
+        role = (
+            "default provider" if provider == settings.default_llm_provider else "optional provider"
+        )
+        if issue:
+            status = "unsupported default" if configured_model else "no default model"
+            print(f"{provider} ({role}): {status}. {issue}")
+        else:
+            allowed = ", ".join(supported_models(provider))
+            print(f"{provider} ({role}): selected {model}. Supported models: {allowed}.")
 
     return int(any(status.connectivity == "connection_failed" for status in statuses.values()))
 

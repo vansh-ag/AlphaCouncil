@@ -61,3 +61,13 @@ Phase 0 health is process-only. CLI status is scoped to the probe endpoint and c
 | Require locally verified and explicitly shareable financial or market sources for inference. | Private local research or publication access alone does not authorize external sharing. |
 | Validate structured claims and expose the limits of deterministic grounding. | Exact citations and numbers can be checked independently of semantic interpretation. |
 | Reserve the uncached worst-case local estimate before dispatch. | Each concurrent attempt, retry and repair fits within the same process-local limits. |
+
+## Phase 6
+
+| Decision | Rationale |
+| --- | --- |
+| Use fixed async round barriers and one provider/model per run. | Both parties see the same prior state. Zero, one and two rounds have predictable generation counts. |
+| Reserve conservative input/output slots for the entire workflow in one transaction. | The Judge and the other peer keep their capacity even if a retry is requested. Existing lower global ceilings take precedence. |
+| Keep original claims and create explicit revision IDs. | The Judge can trace a changed position and the validator can reject references to superseded claims. |
+| Require local quote verification and shareable evidence for a decision. | A valid business observation, missing prices or news sentiment alone cannot establish a directional signal. |
+| Retain only sanitized, validated arguments in memory. | Raw completions, private data and credentials stay out of the API. SQLite and streaming require Phase 7 approval. |

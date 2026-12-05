@@ -11,6 +11,7 @@ from backend.schemas.research import (
     EvidenceItem,
     EvidenceSnapshot,
     GroundingResult,
+    ResearchClaim,
 )
 
 FORBIDDEN = re.compile(
@@ -54,7 +55,6 @@ def validate(
 ) -> GroundingResult:
     index = {item.id: item for item in snapshot.items}
     issues = []
-    checks = []
     if analysis.role != role or analysis.horizon != horizon:
         issues.append("role_or_horizon_mismatch")
     summary = unicodedata.normalize("NFKC", analysis.summary)
@@ -97,8 +97,22 @@ def validate(
     elif analysis.conviction != "insufficient_evidence" or analysis.claims:
         issues.append("invalid_abstention")
 
+    checks, material_fact = check_claims(analysis.claims, snapshot)
+    if analysis.status == "analysis" and not material_fact:
+        issues.append("no_validated_material_fact")
+    bad = {"unsupported", "contradicted"}
+    return GroundingResult(
+        accepted=not issues and not any(check.classification in bad for check in checks),
+        checks=tuple(checks),
+        issues=tuple(issues),
+    )
+
+
+def check_claims(claims: tuple[ResearchClaim, ...], snapshot: EvidenceSnapshot):
+    index = {item.id: item for item in snapshot.items}
+    checks = []
     material_fact = False
-    for ordinal, claim in enumerate(analysis.claims):
+    for ordinal, claim in enumerate(claims):
         rows = [index.get(key) for key in claim.evidence_ids]
         classification, code = "unsupported", "unsupported_claim"
         if any(item is None for item in rows) or len(set(claim.evidence_ids)) != len(rows):
@@ -169,11 +183,4 @@ def validate(
                     "invalidation",
                 }
         checks.append(ClaimCheck(index=ordinal, classification=classification, code=code))
-    if analysis.status == "analysis" and not material_fact:
-        issues.append("no_validated_material_fact")
-    bad = {"unsupported", "contradicted"}
-    return GroundingResult(
-        accepted=not issues and not any(check.classification in bad for check in checks),
-        checks=tuple(checks),
-        issues=tuple(issues),
-    )
+    return checks, material_fact

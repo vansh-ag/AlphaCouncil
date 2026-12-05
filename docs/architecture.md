@@ -68,7 +68,13 @@ Manual instrument lookup feeds typed financial records and completed market bars
 
 The research service projects a Phase 4 profile into an immutable, hashed evidence snapshot. Deterministic checks restrict the research scope before inference. The model allowlist and atomic local budget gate separate Bull and Bear requests over identical evidence. Each output receives schema, citation and numeric validation. The process retains bounded runs and evidence and coalesces identical work. [Agent design](agent_design.md) · [Token and cost controls](token_cost_management.md)
 
+## Phase 6 council
+
+The application lifespan creates one council engine alongside the independent research engine. Both share the model registry, adapters, HTTP client, global inference semaphore and daily reservation ledger. The council executes one run at a time and retains up to 32 results in memory. It validates the evidence, both independent openings, each requested round and the neutral decision in order. Each result includes timestamped states, per-stage usage, costs, validation diagnostics and access to the immutable snapshot. [Workflow and API](debate_engine.md)
+
 ## Proposed research flow
+
+The Phase 6 workflow is implemented through the Judge. The terminal and SQLite history in the diagram belong to later phases.
 
 ```mermaid
 flowchart TD

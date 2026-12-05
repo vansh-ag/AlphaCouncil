@@ -21,9 +21,15 @@ class Ledger:
     def from_settings(cls, settings: Settings, requested: RunBudget | None):
         requested = requested or RunBudget()
         return cls(
-            min(settings.llm_max_total_tokens_per_run, requested.max_total_tokens or 100_000),
-            min(settings.llm_max_cost_per_run_usd, requested.max_cost_usd or Decimal(10)),
-            min(settings.llm_max_inference_attempts_per_run, requested.max_attempts or 4),
+            min(
+                settings.llm_max_total_tokens_per_run or 12000,
+                requested.max_total_tokens or 100_000,
+            ),
+            min(
+                settings.llm_max_cost_per_run_usd or Decimal("0.05"),
+                requested.max_cost_usd or Decimal(10),
+            ),
+            min(settings.llm_max_inference_attempts_per_run or 3, requested.max_attempts or 4),
         )
 
 

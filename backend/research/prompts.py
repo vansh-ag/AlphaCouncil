@@ -41,7 +41,7 @@ def canonical(value) -> str:
     )
 
 
-def native_schema() -> dict:
+def native_schema(model=AgentAnalysis) -> dict:
     # Keep shape, enum and nullability portable. Enforce all constraints locally.
     banned = {"title", "minLength", "maxLength", "minItems", "maxItems", "pattern", "default"}
 
@@ -52,7 +52,7 @@ def native_schema() -> dict:
             return [clean(item) for item in value]
         return value
 
-    return clean(AgentAnalysis.model_json_schema())
+    return clean(model.model_json_schema())
 
 
 SCHEMA = native_schema()
